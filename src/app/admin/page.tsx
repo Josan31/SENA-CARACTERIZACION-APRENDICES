@@ -66,7 +66,7 @@ const QUICK_ACTIONS = [
     description:
       "Carga masiva por CSV, generador por fichas y matrícula en la base de datos de Supabase.",
     buttonLabel: "Cargar Aprendices",
-    icon: Users,
+    icon: "lucide:users",
   },
   {
     id: "profile",

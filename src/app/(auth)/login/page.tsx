@@ -142,7 +142,7 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const authData = await apiClient.post("/auth/login", {
+      const authData = await apiClient.post<any>("/auth/login", {
         identificador: cleanDoc,
         password: cleanPass,
         tipoDocumento: docType,
