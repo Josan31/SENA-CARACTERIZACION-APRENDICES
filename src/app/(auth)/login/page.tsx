@@ -1,7 +1,10 @@
 "use client";
 
 import { authenticate } from "@/lib/users";
+import { saveSession } from "@/lib/auth";
+import { apiClient, ApiClientError } from "@/lib/api-client";
 import {
+  AlertCircle,
   ArrowRight,
   ClipboardList,
   CreditCard,
@@ -120,7 +123,7 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
 
@@ -137,7 +140,36 @@ export default function LoginPage() {
     }
 
     setIsLoading(true);
-    setTimeout(() => {
+
+    try {
+      const authData = await apiClient.post("/auth/login", {
+        identificador: cleanDoc,
+        password: cleanPass,
+        tipoDocumento: docType,
+      });
+
+      if (authData?.accessToken && authData?.user) {
+        const userPayload = {
+          ...authData.user,
+          tipoDocumento: authData.user.tipoDocumento || docType || "CC",
+          numeroDocumento: authData.user.numeroDocumento || cleanDoc,
+        };
+        saveSession(authData.accessToken, userPayload);
+
+        if (authData.user.rol === "admin") {
+          window.location.href = "/admin";
+        } else {
+          window.location.href = "/aprendiz";
+        }
+      }
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(err.message);
+        setIsLoading(false);
+        return;
+      }
+
+      console.warn("Backend no disponible, ejecutando autenticación local:", err);
       const authResult = authenticate(cleanDoc, cleanPass);
 
       if (!authResult.success) {
@@ -146,22 +178,17 @@ export default function LoginPage() {
         return;
       }
 
-      // Guardar usuario en localStorage para persistencia institucional
       if (typeof window !== "undefined" && authResult.user) {
-        try {
-          localStorage.setItem("sena_user", JSON.stringify(authResult.user));
-        } catch {
-          // ignore
-        }
-
-        // Navegación directa para evitar bloqueos del enrutador
+        saveSession("demo_token", authResult.user);
         if (authResult.user.rol === "admin") {
           window.location.href = "/admin";
         } else {
           window.location.href = "/aprendiz";
         }
       }
-    }, 300);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -363,12 +390,15 @@ export default function LoginPage() {
             />
 
             {error && (
-              <p
+              <div
                 role="alert"
-                className="text-xs font-medium text-red-500 text-center"
+                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/90 p-3 text-left transition-all animate-in fade-in slide-in-from-top-1"
               >
-                {error}
-              </p>
+                <AlertCircle className="h-5 w-5 shrink-0 text-red-600 mt-0.5" />
+                <p className="text-xs font-semibold leading-relaxed text-red-800">
+                  {error}
+                </p>
+              </div>
             )}
 
             <button
