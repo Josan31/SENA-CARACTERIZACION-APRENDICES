@@ -63,6 +63,15 @@ const QUICK_ACTIONS = [
     icon: BarChart2,
   },
   {
+    id: "aprendices",
+    href: "/admin/aprendices",
+    title: "Cargar Aprendices",
+    description:
+      "Carga masiva por CSV, generador por fichas y matrícula en la base de datos de Supabase.",
+    buttonLabel: "Cargar Aprendices",
+    icon: Users,
+  },
+  {
     id: "profile",
     href: "/admin/perfil",
     title: "Gestionar Perfil",

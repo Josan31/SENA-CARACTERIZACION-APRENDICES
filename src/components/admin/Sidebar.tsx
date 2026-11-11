@@ -6,6 +6,7 @@ import {
   FileText,
   Home,
   Settings,
+  Users,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -30,6 +31,7 @@ const NAV_SECTIONS = [
   {
     heading: "Gestión",
     items: [
+      { href: "/admin/aprendices", label: "Carga de Aprendices", icon: Users },
       { href: "/admin/administracion", label: "Administración", icon: Settings },
     ],
   },

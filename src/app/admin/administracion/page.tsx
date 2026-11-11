@@ -318,13 +318,22 @@ export default function AdministracionPage() {
         >
           <ArrowLeft size={18} strokeWidth={2.5} />
         </Link>
-        <div>
-          <h1 className="text-2xl font-black text-sena-navy tracking-tight">
-            Administración de Cuentas
-          </h1>
-          <p className="mt-0.5 text-sm font-medium text-gray-500">
-            Gestiona la lista de administradores y crea nuevas cuentas en el sistema.
-          </p>
+        <div className="flex-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-black text-sena-navy tracking-tight">
+              Administración de Cuentas
+            </h1>
+            <p className="mt-0.5 text-sm font-medium text-gray-500">
+              Gestiona la lista de administradores y crea nuevas cuentas en el sistema.
+            </p>
+          </div>
+          <Link
+            href="/admin/aprendices"
+            className="inline-flex items-center gap-2 rounded-2xl bg-sena-green hover:bg-sena-green-dark text-white px-4 py-2.5 text-sm font-bold shadow-md hover:scale-105 active:scale-95 transition-all self-start sm:self-auto"
+          >
+            <Users size={16} />
+            <span>Carga de Aprendices (Supabase)</span>
+          </Link>
         </div>
       </div>
 

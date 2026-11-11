@@ -2,27 +2,176 @@
   {
     "moduloId": "basica",
     "respuestas": {
+      "nombre": "Valentina Gómez Mejía",
+      "tipoDoc": "CC - Cédula de Ciudadanía",
+      "numDoc": "1061789456",
+      "fechaNac": "2004-05-14",
+      "edad": "22",
+      "sexo": "Mujer",
+      "lgbtiq": "No",
+      "orientacion": "Heterosexual",
+      "estadoCivil": "Soltero(a)",
+      "correoPersonal": "vgomezm@gmail.com",
+      "correoInst": "vgomezm@soy.sena.edu.co",
+      "telefono": "3148899214",
+      "acudiente": "María Carmen Mejía",
+      "telAcudiente": "3124448899",
+      "parentesco": "Madre",
+      "direccion": "Carrera 9 # 14-22 Barrio Belén",
+      "municipio": "Popayán, Cauca",
+      "estrato": "Estrato 2"
+    },
+    "fechaActualizacion": "2026-10-24T18:30:15.000Z",
+    "aprendizDoc": "1061789456"
+  },
+  {
+    "moduloId": "salud",
+    "respuestas": {
+      "eps": "Sanitas",
+      "regimenSalud": "Subsidiado",
+      "sisben": "Sí",
+      "grupoSisben": "Grupo B (Pobreza moderada)",
+      "tieneDiscapacidad": "No",
+      "tipoDiscapacidad": "Ninguna",
+      "enfermedadCronica": "No",
+      "descripcionEnfermedad": "",
+      "tomaMedicamentos": "No",
+      "gestacion": "No",
+      "lactancia": "No",
+      "madrePadreCabezaFamilia": "No",
+      "hijosACargo": "0",
+      "utilizaMetodoPlanificacion": "Sí"
+    },
+    "fechaActualizacion": "2026-10-24T18:30:15.000Z",
+    "aprendizDoc": "1061789456"
+  },
+  {
+    "moduloId": "socioeconomica",
+    "respuestas": {
+      "jefaturaHogar": "Madre",
+      "personasACargo": "0",
+      "totalPersonasHogar": "3",
+      "rangoIngresosMensuales": "Entre 1 y 2 SMMLV",
+      "fuenteIngresos": "Salario fijo / Empleo formal",
+      "trabajaActualmente": "No",
+      "grupoEtnico": "Ninguno / No se reconoce",
+      "apoyosEstatales": "Subsidio de Transporte SENA"
+    },
+    "fechaActualizacion": "2026-10-24T18:30:15.000Z",
+    "aprendizDoc": "1061789456"
+  },
+  {
+    "moduloId": "formativo",
+    "respuestas": {
+      "nivelEducativoPrevio": "Bachiller Académico",
+      "formacionPreviaSena": "No",
+      "motivacionIngreso": "Vocación y gusto por la disciplina",
+      "expectativaLaboral": "Vincularme como empleado formal",
+      "manejoHerramientasDigitales": "Intermedio (Word, Excel y plataformas virtuales)",
+      "vacunado": "Sí",
+      "biologico": "Pfizer / BioNTech",
+      "dosis": "3",
+      "esquemaCompleto": "Sí"
+    },
+    "fechaActualizacion": "2026-10-24T18:30:15.000Z",
+    "aprendizDoc": "1061789456"
+  },
+  {
+    "moduloId": "basica",
+    "respuestas": {
       "pregunta_1792814426328_qaxw9": "Abelardo de la espriella",
       "nombre": "el pepe",
       "tipoDoc": "PPT - Permiso por Protección Temporal",
       "numDoc": "345643743",
-      "fechaNac": "2026-10-23",
-      "edad": "1",
+      "fechaNac": "2002-10-23",
+      "edad": "24",
       "sexo": "Intersexual",
       "lgbtiq": "Sí",
       "orientacion": "Homosexual",
       "estadoCivil": "Unión Libre",
-      "correoPersonal": "sdgherjerj",
-      "correoInst": "dsthrtu wn",
-      "telefono": "346235v724574",
-      "acudiente": "ftyue56n7u",
-      "telAcudiente": "r57357n58",
+      "correoPersonal": "elpepe@gmail.com",
+      "correoInst": "elpepe@soy.sena.edu.co",
+      "telefono": "3104567890",
+      "acudiente": "Juan Pérez",
+      "telAcudiente": "3127894561",
       "parentesco": "Hermano(a)",
-      "direccion": "rw67346n",
+      "direccion": "Calle 10 # 5-20",
       "municipio": "PALMIRA",
-      "estrato": "Estrato 6"
+      "estrato": "Estrato 1"
     },
     "fechaActualizacion": "2026-10-24T04:04:13.644Z",
+    "aprendizDoc": "345643743"
+  },
+  {
+    "moduloId": "salud",
+    "respuestas": {
+      "eps": "Nueva EPS",
+      "regimenSalud": "Subsidiado",
+      "sisben": "Sí",
+      "grupoSisben": "Grupo A (Pobreza extrema)",
+      "tieneDiscapacidad": "No",
+      "tipoDiscapacidad": "Ninguna",
+      "enfermedadCronica": "No",
+      "descripcionEnfermedad": "",
+      "tomaMedicamentos": "No",
+      "gestacion": "No",
+      "lactancia": "No",
+      "madrePadreCabezaFamilia": "No",
+      "hijosACargo": "0",
+      "utilizaMetodoPlanificacion": "No"
+    },
+    "fechaActualizacion": "2026-10-24T04:04:13.644Z",
+    "aprendizDoc": "345643743"
+  },
+  {
+    "moduloId": "socioeconomica",
+    "respuestas": {
+      "jefaturaHogar": "El propio aprendiz",
+      "personasACargo": "1",
+      "totalPersonasHogar": "2",
+      "rangoIngresosMensuales": "Menos de 1 SMMLV",
+      "fuenteIngresos": "Trabajo independiente / Informal",
+      "trabajaActualmente": "Sí (Ocasional / Fines de semana)",
+      "grupoEtnico": "Afrocolombiano / Negro / Mulato",
+      "apoyosEstatales": "Renta Ciudadana / Familias en Acción"
+    },
+    "fechaActualizacion": "2026-10-24T04:04:13.644Z",
+    "aprendizDoc": "345643743"
+  },
+  {
+    "moduloId": "formativo",
+    "respuestas": {
+      "nivelEducativoPrevio": "Bachiller Académico",
+      "formacionPreviaSena": "Sí (Curso corto complementario)",
+      "motivacionIngreso": "Inserción y oportunidad laboral inmediata",
+      "expectativaLaboral": "Vincularme como empleado formal",
+      "manejoHerramientasDigitales": "Básico (Navegación web y correo)",
+      "vacunado": "Sí",
+      "biologico": "Sinovac / CoronaVac",
+      "dosis": "2",
+      "esquemaCompleto": "Sí"
+    },
+    "fechaActualizacion": "2026-10-24T04:04:13.644Z",
+    "aprendizDoc": "345643743"
+  },
+  {
+    "moduloId": "salud",
+    "respuestas": {
+      "eps": "Salud Total",
+      "regimenSalud": "Especial o Excepción",
+      "sisben": "No",
+      "grupoSisben": "Grupo B (Pobreza moderada)",
+      "tipoDiscapacidad": "Psicosocial",
+      "enfermedadCronica": "Sí",
+      "tomaMedicamentos": "No",
+      "tieneDiscapacidad": "Sí",
+      "gestacion": "No aplica",
+      "lactancia": "Sí",
+      "madrePadreCabezaFamilia": "Sí",
+      "utilizaMetodoPlanificacion": "Sí",
+      "hijosACargo": "12"
+    },
+    "fechaActualizacion": "2026-11-10T19:22:11.712Z",
     "aprendizDoc": "aprendiz_default"
   }
 ]

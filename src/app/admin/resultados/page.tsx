@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
+import PanelResultadosCaracterizacion from "@/components/admin/PanelResultadosCaracterizacion";
 
 /* ─────────────────────────────────────────────────────────
    Data
@@ -219,6 +220,11 @@ export default function ResultadosPage() {
           </div>
         </aside>
       </div>
+
+      {/* ── Sección Inferior: Panel de Análisis, Pentágono Socioeconómico y Cumplimiento según Resultados Reales ── */}
+      <section className="mt-4 pt-6 border-t border-slate-200/80">
+        <PanelResultadosCaracterizacion />
+      </section>
     </div>
     </>
   );

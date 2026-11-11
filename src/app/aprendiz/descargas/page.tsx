@@ -12,16 +12,27 @@ import {
   ClipboardCheck,
   FileUser,
   CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
+import { descargarReportePDF } from "@/lib/descargarReportePDF";
+import { getRespuestasModulo } from "@/lib/formulariosStore";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 type DocumentType = "pdf" | "zip" | "svg";
 
 export default function DescargarResultadosPage() {
+  const user = useCurrentUser();
   const [documentType, setDocumentType] = useState<DocumentType>("pdf");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [sections, setSections] = useState({
+    basica: true,
     salud: true,
+    sexual: true,
     socioeconomica: true,
+    vacunacion: true,
     formacion: true,
     datosPersonales: true,
   });
@@ -31,6 +42,57 @@ export default function DescargarResultadosPage() {
       ...previous,
       [section]: !previous[section],
     }));
+  };
+
+  const handleDownload = async () => {
+    setIsGenerating(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const respBasica = getRespuestasModulo("basica");
+      const respSalud = getRespuestasModulo("salud");
+      const respSocio = getRespuestasModulo("socioeconomica");
+      const respFormativo = getRespuestasModulo("formativo");
+
+      const datosAprendiz = {
+        nombre: respBasica?.nombre || user?.nombre || "Valentina Gómez Mejía",
+        documento: respBasica?.numDoc || user?.numeroDocumento || "1061789456",
+        tipoDoc: respBasica?.tipoDoc?.split(" - ")[0] || user?.tipoDocumento || "C.C.",
+        programa: user?.programa || "Tecnólogo en Análisis y Desarrollo de Software (ADSO)",
+        ficha: user?.ficha || "2670142",
+        centro: user?.centro || "Centro de Teleinformática y Producción Industrial - Regional Cauca",
+        radicado: "RAD-SENA-2026-789412",
+        fechaRadicado: new Date().toLocaleDateString("es-CO", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        }),
+      };
+
+      const res = await descargarReportePDF({
+        opcion: documentType,
+        datosAprendiz,
+        secciones: sections,
+        respuestas: {
+          basica: respBasica,
+          salud: respSalud,
+          socioeconomica: respSocio,
+          formativo: respFormativo,
+        },
+      });
+
+      if (res.success) {
+        setSuccessMessage(`Documento descargado con éxito: ${res.filename}`);
+        setTimeout(() => setSuccessMessage(null), 5000);
+      } else {
+        setErrorMessage(res.error || "No se pudo generar el reporte.");
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Error al procesar el reporte.");
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const documentOptions = [
@@ -162,17 +224,14 @@ export default function DescargarResultadosPage() {
                 <ClipboardCheck size={65} strokeWidth={1.5} />
               </div>
 
-              <div className="flex flex-1 flex-col gap-4">
+              <div className="flex flex-1 flex-col gap-3">
                 {[
-                  { key: "salud", label: "Salud y Condición Física" },
-                  {
-                    key: "socioeconomica",
-                    label: "Situación Socioeconómica",
-                  },
-                  {
-                    key: "formacion",
-                    label: "Perfil Formativo y Vacacional",
-                  },
+                  { key: "basica", label: "Información Básica, Residencia y Localización" },
+                  { key: "salud", label: "Salud Física y Seguridad Social (EPS, Sisbén)" },
+                  { key: "sexual", label: "Salud Sexual y Reproductiva (Gestación, Planificación)" },
+                  { key: "socioeconomica", label: "Situación Socioeconómica, Hogar y Evaluación Radar" },
+                  { key: "vacunacion", label: "Esquema de Vacunación e Inmunización" },
+                  { key: "formacion", label: "Perfil Formativo y Proyección Ocupacional" },
                 ].map((item) => (
                   <label
                     key={item.key}
@@ -239,17 +298,43 @@ export default function DescargarResultadosPage() {
           {/* BOTÓN DE DESCARGA */}
           <button
             type="button"
-            onClick={() =>
-              alert(
-                "La generación y descarga de documentos se implementará posteriormente."
-              )
+            onClick={handleDownload}
+            disabled={
+              isGenerating ||
+              (!sections.basica &&
+                !sections.salud &&
+                !sections.sexual &&
+                !sections.socioeconomica &&
+                !sections.vacunacion &&
+                !sections.formacion)
             }
-            className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-[#087966] to-[#2eaa91] px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99]"
+            className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-[#087966] to-[#2eaa91] px-4 py-4 text-sm font-bold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            <Download size={22} strokeWidth={2.5} />
-            <span>GENERAR Y DESCARGAR DOCUMENTO</span>
+            <Download
+              size={22}
+              strokeWidth={2.5}
+              className={isGenerating ? "animate-bounce" : ""}
+            />
+            <span>
+              {isGenerating
+                ? "GENERANDO Y COMPILANDO PDF..."
+                : "GENERAR Y DESCARGAR DOCUMENTO"}
+            </span>
             <ChevronRight size={19} />
           </button>
+
+          {/* MENSAJES DE ESTADO */}
+          {errorMessage && (
+            <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold text-center">
+              ⚠️ {errorMessage}
+            </div>
+          )}
+
+          {successMessage && (
+            <div className="mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold text-center">
+              ✓ {successMessage}
+            </div>
+          )}
         </div>
       </div>
     </main>
