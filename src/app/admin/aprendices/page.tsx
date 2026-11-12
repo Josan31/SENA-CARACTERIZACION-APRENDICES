@@ -568,15 +568,17 @@ export default function CargaAprendicesPage() {
 
       const data = await res.json();
       if (data.success) {
+        const loadedFicha = detectedFichaInfo?.numeroFicha || validRows[0]?.ficha || "todas";
         setFeedback({
           type: "success",
-          message: `¡Carga completada en Supabase! ${data.creados} nuevos aprendices matriculados, ${data.actualizados} registros actualizados. Los aprendices pueden ingresar con su número de documento; su contraseña predeterminada es su documento o su primer nombre.`,
+          message: `¡Carga completada en Supabase! ${data.creados} nuevos aprendices matriculados en la ficha ${loadedFicha}, ${data.actualizados} registros actualizados. Los aprendices pueden ingresar con su número de documento; su contraseña predeterminada es su documento o su primer nombre.`,
         });
         setExcelFile(null);
         setExcelRows([]);
         setDetectedFichaInfo(null);
+        setSelectedFichaFilter(loadedFicha);
         loadFichas();
-        loadAprendices(1, search, selectedFichaFilter);
+        loadAprendices(1, "", loadedFicha);
       } else {
         setFeedback({
           type: "error",
@@ -773,10 +775,10 @@ export default function CargaAprendicesPage() {
   // ELIMINACIÓN DE FICHA COMPLETA (CON CONFIRMACIÓN Y CONTEO)
   // ─────────────────────────────────────────────────────────
   async function handleOpenDeleteFichaModal(numeroFicha: string) {
-    if (!numeroFicha || numeroFicha === "todas") {
+    if (!numeroFicha) {
       setFeedback({
         type: "warning",
-        message: "Selecciona una ficha específica para eliminar.",
+        message: "Selecciona una ficha para eliminar.",
       });
       return;
     }
@@ -1513,8 +1515,8 @@ export default function CargaAprendicesPage() {
               </select>
             </div>
 
-            {/* Botón para eliminar ficha completa seleccionada */}
-            {selectedFichaFilter !== "todas" && (
+            {/* Botón para eliminar ficha seleccionada o todas */}
+            {selectedFichaFilter !== "todas" ? (
               <button
                 type="button"
                 onClick={() => handleOpenDeleteFichaModal(selectedFichaFilter)}
@@ -1524,7 +1526,17 @@ export default function CargaAprendicesPage() {
                 <Trash2 size={13} />
                 <span>Eliminar Ficha {selectedFichaFilter}</span>
               </button>
-            )}
+            ) : fichas.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => handleOpenDeleteFichaModal("todas")}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-all cursor-pointer shadow-xs"
+                title="Eliminar todas las fichas y aprendices para cargar una nueva"
+              >
+                <Trash2 size={13} />
+                <span>Vaciar Todas las Fichas</span>
+              </button>
+            ) : null}
           </div>
         </div>
 

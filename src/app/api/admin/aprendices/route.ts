@@ -164,6 +164,68 @@ export async function GET(req: NextRequest) {
   }
 }
 
+// Helper para resolver o crear automáticamente una Ficha y sus catálogos
+async function getOrCreateFicha(numeroFicha: string, programaNombre?: string) {
+  const fNum = String(numeroFicha || "").trim();
+  if (!fNum) return null;
+
+  let ficha = await prisma.ficha.findUnique({
+    where: { numeroFicha: fNum },
+    include: { programa: true },
+  });
+
+  if (ficha) return ficha;
+
+  // 1. Obtener o crear catálogo del programa
+  const progNombreLimpio = String(programaNombre || "").trim() || "Análisis y Desarrollo de Software";
+  let programaCat = await prisma.catalogo.findFirst({
+    where: {
+      categoria: "programa",
+      valor: { contains: progNombreLimpio.slice(0, 8), mode: "insensitive" },
+    },
+  });
+
+  if (!programaCat) {
+    // Si no existe, creamos la entrada en el catálogo para conservar el nombre exacto de SofiaPlus
+    try {
+      programaCat = await prisma.catalogo.create({
+        data: {
+          categoria: "programa",
+          valor: progNombreLimpio,
+          activo: true,
+        },
+      });
+    } catch {
+      programaCat = await prisma.catalogo.findFirst({ where: { categoria: "programa" } });
+    }
+  }
+
+  // 2. Obtener catálogos de jornada, modalidad y nivel
+  let jornadaCat = await prisma.catalogo.findFirst({ where: { categoria: "jornada" } });
+  let modalidadCat = await prisma.catalogo.findFirst({ where: { categoria: "modalidad" } });
+  let nivelCat = await prisma.catalogo.findFirst({ where: { categoria: "nivel_formacion" } });
+
+  if (!programaCat || !jornadaCat || !modalidadCat || !nivelCat) {
+    console.error("Faltan catálogos base para crear ficha", { programaCat, jornadaCat, modalidadCat, nivelCat });
+    return null;
+  }
+
+  // 3. Crear la nueva Ficha en Supabase
+  ficha = await prisma.ficha.create({
+    data: {
+      numeroFicha: fNum,
+      programaId: programaCat.id,
+      jornadaId: jornadaCat.id,
+      modalidadId: modalidadCat.id,
+      nivelFormacionId: nivelCat.id,
+      instructorResponsable: "Instructor Responsable Ficha",
+    },
+    include: { programa: true },
+  });
+
+  return ficha;
+}
+
 /* ─────────────────────────────────────────────────────────
    POST: Crear o cargar masivamente aprendices en Supabase
 ───────────────────────────────────────────────────────── */
@@ -311,42 +373,12 @@ export async function POST(req: NextRequest) {
       const targetFichaNumero = String(body.fichaNumero || aprendices[0]?.ficha || "").trim();
       const targetProgramaNombre = String(body.programaNombre || "").trim();
 
+      // 1. Asegurar que la ficha principal exista (o crearla)
       if (targetFichaNumero) {
-        let fichaExistente = await prisma.ficha.findUnique({
-          where: { numeroFicha: targetFichaNumero },
-        });
-
-        if (!fichaExistente) {
-          // Obtener catálogos necesarios para crear la ficha
-          const programaCat = targetProgramaNombre
-            ? await prisma.catalogo.findFirst({
-                where: {
-                  categoria: "programa",
-                  valor: { contains: targetProgramaNombre.slice(0, 10), mode: "insensitive" },
-                },
-              })
-            : await prisma.catalogo.findFirst({ where: { categoria: "programa" } });
-
-          const jornadaCat = await prisma.catalogo.findFirst({ where: { categoria: "jornada" } });
-          const modalidadCat = await prisma.catalogo.findFirst({ where: { categoria: "modalidad" } });
-          const nivelCat = await prisma.catalogo.findFirst({ where: { categoria: "nivel_formacion" } });
-
-          if (programaCat && jornadaCat && modalidadCat && nivelCat) {
-            await prisma.ficha.create({
-              data: {
-                numeroFicha: targetFichaNumero,
-                programaId: programaCat.id,
-                jornadaId: jornadaCat.id,
-                modalidadId: modalidadCat.id,
-                nivelFormacionId: nivelCat.id,
-                instructorResponsable: "Instructor Responsable Ficha",
-              },
-            });
-          }
-        }
+        await getOrCreateFicha(targetFichaNumero, targetProgramaNombre);
       }
 
-      // Pre-cargar fichas existentes
+      // Pre-cargar fichas existentes en un mapa
       const todasFichas = await prisma.ficha.findMany();
       const fichaMap = new Map<string, string>();
       todasFichas.forEach((f) => fichaMap.set(f.numeroFicha.trim(), f.id));
@@ -355,16 +387,29 @@ export async function POST(req: NextRequest) {
         try {
           const doc = String(item.documento || item.numeroDocumento || "").trim();
           const nombre = String(item.nombre || item.nombreCompleto || "").trim();
-          const fNum = String(item.ficha || item.numeroFicha || "").trim();
+          let fNum = String(item.ficha || item.numeroFicha || targetFichaNumero || "").trim();
 
           if (!doc || !nombre) {
             errores.push(`Fila omitida por datos incompletos: ${JSON.stringify(item)}`);
             continue;
           }
 
-          const targetFichaId = fichaMap.get(fNum) || todasFichas[0]?.id;
+          // Resolver ID de la ficha (creando dinámicamente si no existe)
+          let targetFichaId = fichaMap.get(fNum);
+          if (!targetFichaId && fNum) {
+            const nuevaFicha = await getOrCreateFicha(fNum, targetProgramaNombre);
+            if (nuevaFicha) {
+              targetFichaId = nuevaFicha.id;
+              fichaMap.set(fNum, nuevaFicha.id);
+            }
+          }
+
+          if (!targetFichaId && todasFichas.length > 0) {
+            targetFichaId = todasFichas[0].id;
+          }
+
           if (!targetFichaId) {
-            errores.push(`Ficha '${fNum}' no encontrada para aprendiz ${doc} - ${nombre}`);
+            errores.push(`No se pudo asociar una ficha válida para el aprendiz ${doc} - ${nombre}`);
             continue;
           }
 
@@ -483,17 +528,20 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Buscar ficha
+      // Buscar o crear ficha
       let ficha = null;
       if (fNum) {
-        ficha = await prisma.ficha.findUnique({ where: { numeroFicha: fNum } });
+        ficha = await getOrCreateFicha(fNum, data.programa);
       }
       if (!ficha) {
         ficha = await prisma.ficha.findFirst();
       }
       if (!ficha) {
+        ficha = await getOrCreateFicha("3210115", "Programación de Software");
+      }
+      if (!ficha) {
         return NextResponse.json(
-          { success: false, error: "No hay fichas registradas en el sistema para asociar al aprendiz." },
+          { success: false, error: "No se pudo asociar o crear una ficha de formación válida." },
           { status: 400 }
         );
       }

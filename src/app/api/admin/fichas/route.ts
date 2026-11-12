@@ -59,7 +59,36 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    // Buscar ficha
+    // ── Caso especial: Eliminar TODAS las fichas y aprendices ──
+    if (numeroFicha.toLowerCase() === "all" || numeroFicha.toLowerCase() === "todas") {
+      const totalFichas = await prisma.ficha.count();
+      const totalAprendices = await prisma.aprendiz.count();
+
+      if (isPreview) {
+        return NextResponse.json({
+          success: true,
+          preview: true,
+          numeroFicha: "TODAS",
+          programa: "Todas las fichas y aprendices del sistema",
+          totalAprendices,
+          totalFichas,
+        });
+      }
+
+      await prisma.aprendiz.deleteMany({});
+      await prisma.formacion.deleteMany({});
+      await prisma.ficha.deleteMany({});
+
+      return NextResponse.json({
+        success: true,
+        message: `Se eliminaron exitosamente todas las fichas (${totalFichas}) y todos los aprendices (${totalAprendices}) de la base de datos.`,
+        eliminados: totalAprendices,
+        fichasEliminadas: totalFichas,
+        numeroFicha: "TODAS",
+      });
+    }
+
+    // Buscar ficha individual
     const ficha = await prisma.ficha.findUnique({
       where: { numeroFicha },
       include: {

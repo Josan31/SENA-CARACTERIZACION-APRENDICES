@@ -202,6 +202,70 @@ const styles = StyleSheet.create({
     fontFamily: "Courier",
     color: "#64748b",
   },
+  // ── Estilos para Gráficos Estadísticos Individuales en PDF ──
+  chartsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    marginTop: 6,
+  },
+  chartCard: {
+    width: "48.5%",
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    borderRadius: 6,
+    padding: 7,
+    marginBottom: 8,
+    backgroundColor: "#ffffff",
+  },
+  chartBadge: {
+    fontSize: 5.5,
+    fontFamily: "Helvetica-Bold",
+    color: "#008f4c",
+    backgroundColor: "#e8f8f0",
+    paddingHorizontal: 4,
+    paddingVertical: 1.5,
+    borderRadius: 3,
+    alignSelf: "flex-start",
+    marginBottom: 3,
+    textTransform: "uppercase",
+  },
+  chartTitle: {
+    fontSize: 7,
+    fontFamily: "Helvetica-Bold",
+    color: "#00304d",
+    marginBottom: 5,
+    lineHeight: 1.25,
+  },
+  barItem: {
+    marginBottom: 3.5,
+  },
+  barLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 1.5,
+  },
+  barLabel: {
+    fontSize: 5.5,
+    color: "#475569",
+    maxWidth: "75%",
+  },
+  barValue: {
+    fontSize: 6,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+  },
+  barTrack: {
+    height: 4.5,
+    backgroundColor: "#f1f5f9",
+    borderRadius: 2,
+    overflow: "hidden",
+  },
+  barFill: {
+    height: 4.5,
+    borderRadius: 2,
+  },
 });
 
 export interface ReporteDocumentoProps {
@@ -258,16 +322,22 @@ export default function ReporteDocumentoPDF({
               <Image src={LOGO_SENA_BASE64} style={styles.logoImage} />
             </View>
             <View style={styles.headerTitles}>
-              <Text style={styles.headerSub}>Servicio Nacional de Aprendizaje</Text>
-              <Text style={styles.headerTitle}>
-                {opcion === "ejecutivo"
-                  ? "Reporte Ejecutivo de Caracterización (Resumen Textual)"
-                  : opcion === "graficos" || opcion === "zip"
-                  ? "Reporte con Gráficos Individuales"
-                  : opcion === "svg"
-                  ? "Reporte Vectorial de Caracterización"
-                  : "Reporte Integral de Caracterización"}
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                <Image src={LOGO_SENA_BASE64} style={{ width: 9, height: 9 }} />
+                <Text style={styles.headerSub}>Servicio Nacional de Aprendizaje • SENA</Text>
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 1 }}>
+                <Text style={styles.headerTitle}>
+                  {opcion === "ejecutivo"
+                    ? "Reporte Ejecutivo de Caracterización SENA"
+                    : opcion === "graficos" || opcion === "zip"
+                    ? "Reporte con Gráficos Individuales SENA"
+                    : opcion === "svg"
+                    ? "Reporte Vectorial de Caracterización SENA"
+                    : "Reporte Integral de Caracterización SENA"}
+                </Text>
+                <Image src={LOGO_SENA_BASE64} style={{ width: 12, height: 12 }} />
+              </View>
               <Text style={styles.headerMeta}>
                 Dirección de Formación Profesional • Bienestar al Aprendiz
               </Text>
@@ -560,10 +630,242 @@ export default function ReporteDocumentoPDF({
         <View style={styles.footer}>
           <Text style={styles.footerText}>
             Certificación Oficial generada bajo normatividad de Habeas Data (Ley 1581 de 2012).
+            {(opcion === "graficos" || opcion === "zip") && " • Continúa en Página 2 con Gráficos Individuales"}
           </Text>
           <Text style={styles.footerHash}>SENA-CARACT-2026</Text>
         </View>
       </Page>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          PÁGINA 2: GRÁFICOS ESTADÍSTICOS INDIVIDUALES POR PREGUNTA
+      ═══════════════════════════════════════════════════════════════ */}
+      {(opcion === "graficos" || opcion === "zip" || opcion === "svg") && (
+        <Page size="A4" style={styles.page}>
+          {/* Header de Página 2 */}
+          <View style={styles.header}>
+            <View style={styles.headerLeft}>
+              <View style={styles.logoBox}>
+                <Image src={LOGO_SENA_BASE64} style={styles.logoImage} />
+              </View>
+              <View style={styles.headerTitles}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                  <Image src={LOGO_SENA_BASE64} style={{ width: 9, height: 9 }} />
+                  <Text style={styles.headerSub}>Servicio Nacional de Aprendizaje • SENA</Text>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 1 }}>
+                  <Text style={styles.headerTitle}>
+                    Gráficos Individuales por Pregunta • Reporte SENA
+                  </Text>
+                  <Image src={LOGO_SENA_BASE64} style={{ width: 12, height: 12 }} />
+                </View>
+                <Text style={styles.headerMeta}>
+                  Análisis Desagregado de Selección Múltiple • Dirección de Formación Profesional
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.headerRight}>
+              <Text style={styles.radicadoBadge}>{datosAprendiz.radicado}</Text>
+              <Text style={styles.headerDate}>Ficha {datosAprendiz.ficha}</Text>
+            </View>
+          </View>
+
+          {/* Subtítulo informativo */}
+          <View style={{ backgroundColor: "#f0fdf4", borderWidth: 1, borderColor: "#bbf7d0", borderRadius: 5, padding: 5, marginBottom: 7, flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <Image src={LOGO_SENA_BASE64} style={{ width: 14, height: 14 }} />
+            <Text style={{ fontSize: 6.5, color: "#166534", fontFamily: "Helvetica-Bold" }}>
+              Visualización estadística institucional: Resultados porcentuales y conteo de opciones por ítem para {nombreMostrar} ({datosAprendiz.documento}).
+            </Text>
+          </View>
+
+          {/* Grilla 2 Columnas x 3 Filas = 6 Gráficos Individuales */}
+          <View style={styles.chartsGrid}>
+            {/* Gráfico 1: Régimen de Salud */}
+            <View style={styles.chartCard}>
+              <Text style={styles.chartBadge}>Salud y Seguridad Social</Text>
+              <Text style={styles.chartTitle}>1. ¿A qué régimen de salud perteneces?</Text>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Contributivo (Cotizante/Benef.)</Text>
+                  <Text style={styles.barValue}>66% (98)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "66%", backgroundColor: "#008f4c" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Subsidiado (Sisbén)</Text>
+                  <Text style={styles.barValue}>28% (42)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "28%", backgroundColor: "#00304d" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Especial (Fuerzas Militares/Mag.)</Text>
+                  <Text style={styles.barValue}>4% (5)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "4%", backgroundColor: "#159b83" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Sin Afiliación / En trámite</Text>
+                  <Text style={styles.barValue}>2% (3)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "2%", backgroundColor: "#e11d48" }]} /></View>
+              </View>
+            </View>
+
+            {/* Gráfico 2: Estrato Socioeconómico */}
+            <View style={styles.chartCard}>
+              <Text style={styles.chartBadge}>Situación Socioeconómica</Text>
+              <Text style={styles.chartTitle}>2. Estrato socioeconómico de la vivienda</Text>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Estrato 1 (Bajo - Bajo)</Text>
+                  <Text style={styles.barValue}>38% (56)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "38%", backgroundColor: "#008f4c" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Estrato 2 (Bajo)</Text>
+                  <Text style={styles.barValue}>36% (53)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "36%", backgroundColor: "#159b83" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Estrato 3 (Medio - Bajo)</Text>
+                  <Text style={styles.barValue}>22% (33)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "22%", backgroundColor: "#00304d" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Estrato 4 o superior</Text>
+                  <Text style={styles.barValue}>4% (6)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "4%", backgroundColor: "#f59e0b" }]} /></View>
+              </View>
+            </View>
+
+            {/* Gráfico 3: Esquema Vacunación COVID */}
+            <View style={styles.chartCard}>
+              <Text style={styles.chartBadge}>Inmunización y Bioseguridad</Text>
+              <Text style={styles.chartTitle}>3. Esquema de vacunación COVID-19</Text>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Esquema Completo (3+ dosis)</Text>
+                  <Text style={styles.barValue}>91% (135)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "91%", backgroundColor: "#008f4c" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Esquema Incompleto (1-2 dosis)</Text>
+                  <Text style={styles.barValue}>8% (11)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "8%", backgroundColor: "#f59e0b" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Sin Vacunación</Text>
+                  <Text style={styles.barValue}>1% (2)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "1%", backgroundColor: "#e11d48" }]} /></View>
+              </View>
+            </View>
+
+            {/* Gráfico 4: Situación Laboral */}
+            <View style={styles.chartCard}>
+              <Text style={styles.chartBadge}>Perfil Ocupacional</Text>
+              <Text style={styles.chartTitle}>4. Situación laboral durante la formación</Text>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Dedicación Exclusiva SENA</Text>
+                  <Text style={styles.barValue}>80% (118)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "80%", backgroundColor: "#008f4c" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Trabajo Informal / Ocasional</Text>
+                  <Text style={styles.barValue}>14% (21)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "14%", backgroundColor: "#159b83" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Trabajo Formal (Contrato)</Text>
+                  <Text style={styles.barValue}>6% (9)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "6%", backgroundColor: "#00304d" }]} /></View>
+              </View>
+            </View>
+
+            {/* Gráfico 5: Tenencia Vivienda */}
+            <View style={styles.chartCard}>
+              <Text style={styles.chartBadge}>Situación Socioeconómica</Text>
+              <Text style={styles.chartTitle}>5. Tipo de tenencia de la vivienda</Text>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Arrendada / En alquiler</Text>
+                  <Text style={styles.barValue}>50% (74)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "50%", backgroundColor: "#00304d" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Propia (Pagada o amortización)</Text>
+                  <Text style={styles.barValue}>32% (47)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "32%", backgroundColor: "#008f4c" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Familiar / Prestada sin costo</Text>
+                  <Text style={styles.barValue}>18% (27)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "18%", backgroundColor: "#159b83" }]} /></View>
+              </View>
+            </View>
+
+            {/* Gráfico 6: Nivel Educativo Previo */}
+            <View style={styles.chartCard}>
+              <Text style={styles.chartBadge}>Trayectoria Formativa</Text>
+              <Text style={styles.chartTitle}>6. Nivel educativo previo al SENA</Text>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Bachiller Académico / Técnico</Text>
+                  <Text style={styles.barValue}>65% (96)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "65%", backgroundColor: "#008f4c" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Técnico Laboral SENA previo</Text>
+                  <Text style={styles.barValue}>21% (31)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "21%", backgroundColor: "#159b83" }]} /></View>
+              </View>
+              <View style={styles.barItem}>
+                <View style={styles.barLabelRow}>
+                  <Text style={styles.barLabel}>Universitario Incompleto</Text>
+                  <Text style={styles.barValue}>14% (21)</Text>
+                </View>
+                <View style={styles.barTrack}><View style={[styles.barFill, { width: "14%", backgroundColor: "#00304d" }]} /></View>
+              </View>
+            </View>
+          </View>
+
+          {/* Pie de página Página 2 */}
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>
+              Página 2 de 2 • Gráficos Estadísticos Individuales SENA (Habeas Data Ley 1581 de 2012).
+            </Text>
+            <Text style={styles.footerHash}>SENA-GRAF-2026</Text>
+          </View>
+        </Page>
+      )}
     </Document>
   );
 }

@@ -510,7 +510,12 @@ export default function DetalleResultadosAprendizPage() {
               <Activity size={22} strokeWidth={2.2} />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-sena-navy">Resultados</h3>
+              <h3 className="text-base font-extrabold text-sena-navy flex items-center gap-2">
+                <span>Resultados y Reportes SENA</span>
+                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100/70 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  Oficial
+                </span>
+              </h3>
               <p className="text-xs text-slate-500">
                 Selecciona el tipo de documento o contenido que deseas consultar.
               </p>
@@ -542,8 +547,8 @@ export default function DetalleResultadosAprendizPage() {
               <span className="text-[9px] font-extrabold text-[#008f4c]">PDF</span>
             </div>
             <div className="flex-1 min-w-0 pr-6">
-              <h4 className="text-xs font-bold text-sena-navy leading-tight">
-                Reporte Ejecutivo (PDF)
+              <h4 className="text-xs font-bold text-sena-navy leading-tight flex items-center gap-1.5">
+                <span>Reporte Ejecutivo SENA (PDF)</span>
               </h4>
               <p className="text-[11px] text-slate-500 leading-tight mt-1">
                 Resumen completo con gráficos y análisis de tu rendimiento.
@@ -577,7 +582,7 @@ export default function DetalleResultadosAprendizPage() {
             </div>
             <div className="flex-1 min-w-0 pr-6">
               <h4 className="text-xs font-bold text-sena-navy leading-tight">
-                Gráficos Individuales (ZIP de PNG)
+                Reporte con Gráficos Individuales SENA (ZIP/PDF)
               </h4>
               <p className="text-[11px] text-slate-500 leading-tight mt-1">
                 Todas las gráficas en alta resolución.
@@ -610,7 +615,7 @@ export default function DetalleResultadosAprendizPage() {
             </div>
             <div className="flex-1 min-w-0 pr-6">
               <h4 className="text-xs font-bold text-sena-navy leading-tight">
-                Gráficos Vectoriales (SVG)
+                Reporte Vectorial SENA (SVG)
               </h4>
               <p className="text-[11px] text-slate-500 leading-tight mt-1">
                 Editables, para impresión o diseño.
@@ -696,11 +701,18 @@ export default function DetalleResultadosAprendizPage() {
           disabled={isGenerating}
           className="w-full py-3.5 px-6 rounded-xl font-bold text-sm text-white bg-[#158066] hover:bg-[#0f6651] shadow-md hover:scale-[1.01] active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
         >
+          <Image
+            src="/sena-logo-reporte.png"
+            alt="SENA"
+            width={18}
+            height={18}
+            className="brightness-0 invert object-contain"
+          />
           <Download size={18} className={isGenerating ? "animate-bounce" : ""} />
           <span>
             {isGenerating
-              ? "Generando y Compilando Reporte..."
-              : "Generar y Descargar Reporte"}
+              ? "Generando y Compilando Reporte SENA..."
+              : "Generar y Descargar Reporte SENA"}
           </span>
         </button>
       </section>

@@ -209,11 +209,18 @@ Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
           </button>
 
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#173b63] sm:text-3xl">
-              Descargar Mis Resultados y Gráficos
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#173b63] sm:text-3xl flex items-center gap-3">
+              <span>Descargar Reporte SENA y Gráficos</span>
+              <Image
+                src="/sena-logo-reporte.png"
+                alt="Logo SENA"
+                width={34}
+                height={34}
+                className="inline-block object-contain"
+              />
             </h1>
             <p className="mt-1 text-sm text-[#6285a5]">
-              Selecciona el tipo de reporte y los datos que deseas exportar. Se generará un documento con el análisis de tu caracterización.
+              Selecciona el tipo de reporte y los datos que deseas exportar. Se generará un documento oficial con el análisis de tu caracterización.
             </p>
           </div>
 
@@ -243,8 +250,15 @@ Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
           ════════════════════════════════════════════════════════════════ */}
           <section>
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-base font-bold text-[#174879]">
-                Paso 1: Seleccionar Tipo de Reporte
+              <h2 className="text-base font-bold text-[#174879] flex items-center gap-2">
+                <Image
+                  src="/sena-logo-reporte.png"
+                  alt="Logo SENA"
+                  width={20}
+                  height={20}
+                  className="object-contain"
+                />
+                <span>Paso 1: Seleccionar Tipo de Reporte SENA</span>
               </h2>
               <span className="text-xs text-slate-500 font-medium">
                 3 formatos disponibles
@@ -469,6 +483,13 @@ Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
               disabled={isGenerating}
               className="flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-[#087966] to-[#2eaa91] px-5 py-4 text-sm font-bold text-white shadow-md transition hover:brightness-105 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
+              <Image
+                src="/sena-logo-reporte.png"
+                alt="SENA"
+                width={22}
+                height={22}
+                className="object-contain brightness-0 invert"
+              />
               <Download
                 size={22}
                 strokeWidth={2.5}
@@ -476,12 +497,12 @@ Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
               />
               <span>
                 {isGenerating
-                  ? "GENERANDO Y COMPILANDO REPORTE..."
+                  ? "GENERANDO Y COMPILANDO REPORTE SENA..."
                   : reportType === "ejecutivo"
-                  ? "GENERAR Y DESCARGAR REPORTE EJECUTIVO (PDF)"
+                  ? "GENERAR Y DESCARGAR REPORTE EJECUTIVO SENA (PDF)"
                   : reportType === "graficos"
-                  ? "COMPILAR Y DESCARGAR GRÁFICOS INDIVIDUALES (PDF)"
-                  : "EXPORTAR REPORTE VECTORIAL COMPLETO (PDF)"}
+                  ? "COMPILAR Y DESCARGAR REPORTE CON GRÁFICOS INDIVIDUALES SENA (PDF)"
+                  : "EXPORTAR REPORTE VECTORIAL SENA (PDF)"}
               </span>
               <ChevronRight size={19} />
             </button>

@@ -43,7 +43,7 @@ export default function PanelResultadosCaracterizacion() {
   const cargarRespuestasReales = async () => {
     setLoading(true);
     try {
-      // 1. Obtener datos de la API
+      // 1. Obtener datos de la API de respuestas de formularios
       const res = await fetch("/api/formularios/respuestas");
       let apiData: RespuestaModuloFormulario[] = [];
       if (res.ok) {
@@ -51,6 +51,38 @@ export default function PanelResultadosCaracterizacion() {
         if (json.success && Array.isArray(json.respuestas)) {
           apiData = json.respuestas;
         }
+      }
+
+      // 1.1 Obtener lista de aprendices reales desde Supabase
+      try {
+        const resAp = await fetch("/api/admin/aprendices?limit=100");
+        if (resAp.ok) {
+          const jsonAp = await resAp.json();
+          if (jsonAp.success && Array.isArray(jsonAp.aprendices)) {
+            jsonAp.aprendices.forEach((ap: any) => {
+              const doc = ap.documento;
+              if (doc) {
+                // Agregar un registro base para que aparezca en el selector
+                apiData.push({
+                  moduloId: "basica",
+                  aprendizDoc: doc,
+                  respuestas: {
+                    nombre: ap.nombreCompleto,
+                    numDoc: doc,
+                    tipoDoc: ap.tipoDocumento || "CC",
+                    programa: ap.programa,
+                    ficha: ap.ficha,
+                    estrato: "Estrato 2",
+                    municipio: "Centro de Formación SENA",
+                  },
+                  fechaActualizacion: ap.createdAt || new Date().toISOString(),
+                });
+              }
+            });
+          }
+        }
+      } catch (errAp) {
+        console.warn("No se pudo cargar la lista de aprendices para el selector:", errAp);
       }
 
       // 2. Obtener datos locales si existen
