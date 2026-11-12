@@ -26,24 +26,31 @@ export async function POST(request: Request) {
     // ─────────────────────────────────────────────────────────
     // 1. Acceso de Administrador / Funcionario SENA
     // ─────────────────────────────────────────────────────────
-    if (
+    const isAdminId =
       cleanId === "admin" ||
       cleanId === "1098765432" ||
+      cleanId === "1000000000" ||
+      cleanId === "admin@sena.edu.co" ||
       cleanId === "carestrepo@sena.edu.co" ||
-      cleanId.includes("admin")
-    ) {
-      if (
+      cleanId.includes("admin");
+
+    if (isAdminId) {
+      const validAdminPass =
+        cleanPass === "Admin2026*" ||
         cleanPass === "12345" ||
         cleanPass === "admin123" ||
-        cleanPass === "admin"
-      ) {
+        cleanPass === "admin" ||
+        cleanPass === "1098765432" ||
+        cleanPass === "1000000000";
+
+      if (validAdminPass) {
         return NextResponse.json({
           success: true,
           accessToken: `token-admin-${Date.now()}`,
           user: {
             id: "usr-admin-01",
-            nombre: "Carlos Alberto Restrepo",
-            correo: "carestrepo@sena.edu.co",
+            nombre: "Administrador General SENA",
+            correo: "admin@sena.edu.co",
             rol: "admin",
             tipo: "funcionario",
             tipoDocumento: "CC",
@@ -53,7 +60,7 @@ export async function POST(request: Request) {
         });
       }
       return NextResponse.json(
-        { success: false, error: "Contraseña incorrecta para Administrador (usa '12345')." },
+        { success: false, error: "Contraseña incorrecta. Por favor verifica tus credenciales de administrador." },
         { status: 401 }
       );
     }
@@ -122,7 +129,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             success: false,
-            error: `Contraseña incorrecta. Tu clave predeterminada es tu número de documento (${doc}) o tu primer nombre (${primerNombre}).`,
+            error: "Contraseña incorrecta. Por favor verifica tus credenciales de acceso.",
           },
           { status: 401 }
         );

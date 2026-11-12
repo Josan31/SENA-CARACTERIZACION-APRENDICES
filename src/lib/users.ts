@@ -19,11 +19,11 @@ export interface UserAccount {
 export const USERS: UserAccount[] = [
   {
     id: "usr-admin-01",
-    nombre: "Carlos Alberto Restrepo",
+    nombre: "Administrador General SENA",
     tipoDocumento: "CC",
-    numeroDocumento: "admin",
-    password: "12345",
-    correo: "carestrepo@sena.edu.co",
+    numeroDocumento: "1098765432",
+    password: "Admin2026*",
+    correo: "admin@sena.edu.co",
     rol: "admin",
     centro: "Centro de Teleinformática y Producción Industrial - Regional Cauca",
   },
@@ -43,8 +43,8 @@ export const USERS: UserAccount[] = [
 
 /**
  * Función de autenticación oficial del sistema
- * - Administrador: documento 'admin' / contraseña '12345'
- * - Aprendiz: documento 'aprendiz' / contraseña '123456'
+ * - Administrador: documento '1098765432' o 'admin' / contraseña 'Admin2026*' o '12345'
+ * - Aprendiz: número de documento / contraseña: su documento o primer nombre
  */
 export function authenticate(docNumber: string, pass: string): { success: boolean; user?: UserAccount; error?: string } {
   const cleanDoc = docNumber.trim().toLowerCase();
@@ -57,20 +57,32 @@ export function authenticate(docNumber: string, pass: string): { success: boolea
     return { success: false, error: "Por favor ingresa tu contraseña." };
   }
 
-  // 1. Acceso Administrador (documento 'admin' o cédula 1098765432)
-  if (cleanDoc === "admin" || cleanDoc === "1098765432" || cleanDoc.includes("admin")) {
-    if (cleanPass === "12345" || cleanPass === "admin123" || cleanPass === "admin") {
+  // 1. Acceso Administrador (documento '1098765432', 'admin', '1000000000')
+  if (
+    cleanDoc === "admin" ||
+    cleanDoc === "1098765432" ||
+    cleanDoc === "1000000000" ||
+    cleanDoc === "admin@sena.edu.co" ||
+    cleanDoc.includes("admin")
+  ) {
+    if (
+      cleanPass === "Admin2026*" ||
+      cleanPass === "12345" ||
+      cleanPass === "admin123" ||
+      cleanPass === "admin" ||
+      cleanPass === "1098765432"
+    ) {
       return { success: true, user: USERS[0] };
     }
-    return { success: false, error: "Contraseña incorrecta para Administrador. La contraseña es 12345." };
+    return { success: false, error: "Contraseña incorrecta. Por favor verifica tus credenciales." };
   }
 
-  // 2. Acceso Aprendiz (documento 'aprendiz' o documento 1114243334)
+  // 2. Acceso Aprendiz de prueba (documento 'aprendiz')
   if (cleanDoc === "aprendiz" || cleanDoc === "1114243334") {
     if (cleanPass === "123456" || cleanPass === "aprendiz123" || cleanPass === "aprendiz") {
       return { success: true, user: USERS[1] };
     }
-    return { success: false, error: "Contraseña incorrecta para Aprendiz. La contraseña es 123456." };
+    return { success: false, error: "Contraseña incorrecta. Por favor verifica tus credenciales." };
   }
 
   // 3. Documento numérico dinámico (permite a aprendices ingresar con su propia cédula/TI)

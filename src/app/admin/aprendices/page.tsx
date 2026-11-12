@@ -28,6 +28,8 @@ import {
   Eye,
   Check,
   FileUp,
+  Key,
+  Lock,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 
@@ -1540,6 +1542,32 @@ export default function CargaAprendicesPage() {
           </div>
         </div>
 
+        {/* Banner Informativo de Credenciales para Manuales y Aprendices */}
+        <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50/90 via-teal-50/70 to-white p-4 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Key size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h4 className="text-xs sm:text-sm font-extrabold text-sena-navy">
+                  Credenciales de Acceso Asignadas a los Aprendices
+                </h4>
+                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-200">
+                  Activadas
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Cada aprendiz inicia sesión con su <strong>Número de Documento</strong>. Su contraseña predeterminada es su <strong>mismo documento</strong> (ej: <code className="font-mono font-bold text-emerald-800">{aprendices[0]?.documento || "1114000250"}</code>) o su <strong>primer nombre</strong> (ej: <code className="font-bold text-emerald-800">{aprendices[0]?.nombreCompleto?.split(' ')[0] || "JUAN"}</code>).
+              </p>
+            </div>
+          </div>
+          <div className="bg-white/90 border border-emerald-200/80 rounded-xl px-3.5 py-2 text-right shrink-0">
+            <p className="text-[10px] text-slate-500 font-bold uppercase">Formato institucional</p>
+            <p className="text-xs font-mono font-black text-emerald-900">Usuario = Cédula / TI</p>
+          </div>
+        </div>
+
         {/* Tabla Responsive */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -1572,7 +1600,7 @@ export default function CargaAprendicesPage() {
               ) : (
                 aprendices.map((ap) => (
                   <tr key={ap.id} className="hover:bg-slate-50/80 transition-colors">
-                    {/* Columna Aprendiz */}
+                    {/* Columna Aprendiz con Credenciales Visibles */}
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-3">
                         <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-sena-green/10 to-sena-green/20 text-sena-green font-black flex items-center justify-center shrink-0 text-sm">
@@ -1586,6 +1614,13 @@ export default function CargaAprendicesPage() {
                             </span>
                             {ap.documento} • {ap.sexo}
                           </p>
+                          {/* Clave de Acceso Visible para el Administrador */}
+                          <div className="inline-flex items-center gap-1.5 mt-1.5 bg-emerald-50 border border-emerald-200/70 rounded-md px-2 py-0.5 text-[10px] text-emerald-900">
+                            <Key size={10} className="text-emerald-700 shrink-0" />
+                            <span>
+                              Clave login: <strong className="font-mono text-emerald-950">{ap.documento}</strong> ó <strong className="text-emerald-950">{ap.nombreCompleto.split(' ')[0]}</strong>
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </td>

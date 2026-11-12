@@ -370,7 +370,7 @@ export default function LoginPage() {
             />
 
             {/* Contraseña */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <FormField
                 id="password"
                 label="Contraseña"
@@ -392,12 +392,6 @@ export default function LoginPage() {
                   </button>
                 }
               />
-              <p className="text-[11px] text-slate-500 flex items-center gap-1.5 pl-1">
-                <span>💡</span>
-                <span>
-                  <strong>Clave predeterminada para aprendices:</strong> Tu número de documento o tu primer nombre.
-                </span>
-              </p>
             </div>
 
             {error && (
