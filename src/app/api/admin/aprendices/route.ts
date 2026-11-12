@@ -293,7 +293,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // ── Modo 2: Carga masiva desde lista / archivo CSV ──
+    // ── Modo 2: Carga masiva desde lista / archivo CSV o Excel ──
     if (mode === "bulk" && Array.isArray(aprendices)) {
       if (aprendices.length === 0) {
         return NextResponse.json(
@@ -306,6 +306,45 @@ export async function POST(req: NextRequest) {
       let creados = 0;
       let actualizados = 0;
       const errores: string[] = [];
+
+      // Si viene información de ficha específica para crear si no existe (ej. Ficha 3210115 TECAI)
+      const targetFichaNumero = String(body.fichaNumero || aprendices[0]?.ficha || "").trim();
+      const targetProgramaNombre = String(body.programaNombre || "").trim();
+
+      if (targetFichaNumero) {
+        let fichaExistente = await prisma.ficha.findUnique({
+          where: { numeroFicha: targetFichaNumero },
+        });
+
+        if (!fichaExistente) {
+          // Obtener catálogos necesarios para crear la ficha
+          const programaCat = targetProgramaNombre
+            ? await prisma.catalogo.findFirst({
+                where: {
+                  categoria: "programa",
+                  valor: { contains: targetProgramaNombre.slice(0, 10), mode: "insensitive" },
+                },
+              })
+            : await prisma.catalogo.findFirst({ where: { categoria: "programa" } });
+
+          const jornadaCat = await prisma.catalogo.findFirst({ where: { categoria: "jornada" } });
+          const modalidadCat = await prisma.catalogo.findFirst({ where: { categoria: "modalidad" } });
+          const nivelCat = await prisma.catalogo.findFirst({ where: { categoria: "nivel_formacion" } });
+
+          if (programaCat && jornadaCat && modalidadCat && nivelCat) {
+            await prisma.ficha.create({
+              data: {
+                numeroFicha: targetFichaNumero,
+                programaId: programaCat.id,
+                jornadaId: jornadaCat.id,
+                modalidadId: modalidadCat.id,
+                nivelFormacionId: nivelCat.id,
+                instructorResponsable: "Instructor Responsable Ficha",
+              },
+            });
+          }
+        }
+      }
 
       // Pre-cargar fichas existentes
       const todasFichas = await prisma.ficha.findMany();
@@ -549,6 +588,130 @@ export async function POST(req: NextRequest) {
     console.error("Error al registrar aprendiz:", error);
     return NextResponse.json(
       { success: false, error: error.message || "Error al procesar la solicitud en Supabase" },
+      { status: 500 }
+    );
+  }
+}
+
+/* ─────────────────────────────────────────────────────────
+   PUT: Editar datos de un aprendiz en Supabase
+───────────────────────────────────────────────────────── */
+export async function PUT(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { id, documento, tipoDoc, nombre, correo, telefono, ficha, sexo, fechaNacimiento } = body;
+
+    const docClean = String(documento || "").trim();
+    if (!docClean) {
+      return NextResponse.json(
+        { success: false, error: "El número de documento es obligatorio para actualizar." },
+        { status: 400 }
+      );
+    }
+
+    const aprendizExistente = await prisma.aprendiz.findFirst({
+      where: id ? { id } : { numeroDocumento: docClean },
+    });
+
+    if (!aprendizExistente) {
+      return NextResponse.json(
+        { success: false, error: "Aprendiz no encontrado en la base de datos." },
+        { status: 404 }
+      );
+    }
+
+    const maps = await getCatalogoMaps();
+    const tipoDocId = maps.getTipoDocId(tipoDoc);
+    const sexoId = maps.getSexoId(sexo);
+
+    // Actualizar datos del aprendiz
+    const apActualizado = await prisma.aprendiz.update({
+      where: { id: aprendizExistente.id },
+      data: {
+        nombreCompleto: nombre || aprendizExistente.nombreCompleto,
+        tipoDocumentoId: tipoDocId,
+        sexoId: sexoId,
+        correoPersonal: correo || aprendizExistente.correoPersonal,
+        telefono: telefono || aprendizExistente.telefono,
+        fechaNacimiento: fechaNacimiento ? new Date(fechaNacimiento) : aprendizExistente.fechaNacimiento,
+      },
+    });
+
+    // Si se especificó una ficha y cambió, actualizar relación en Formacion
+    if (ficha) {
+      const fichaTarget = await prisma.ficha.findUnique({
+        where: { numeroFicha: String(ficha).trim() },
+      });
+
+      if (fichaTarget) {
+        const formacion = await prisma.formacion.findFirst({
+          where: { aprendizId: apActualizado.id },
+        });
+
+        if (formacion) {
+          await prisma.formacion.update({
+            where: { id: formacion.id },
+            data: { fichaId: fichaTarget.id },
+          });
+        }
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Aprendiz ${apActualizado.nombreCompleto} actualizado correctamente.`,
+      aprendiz: apActualizado,
+    });
+  } catch (error: any) {
+    console.error("Error al actualizar aprendiz:", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Error al actualizar en Supabase" },
+      { status: 500 }
+    );
+  }
+}
+
+/* ─────────────────────────────────────────────────────────
+   DELETE: Eliminar un aprendiz de Supabase (con confirmación)
+───────────────────────────────────────────────────────── */
+export async function DELETE(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const documento = searchParams.get("documento")?.trim();
+    const id = searchParams.get("id")?.trim();
+
+    if (!documento && !id) {
+      return NextResponse.json(
+        { success: false, error: "Se requiere el documento o ID del aprendiz para eliminar." },
+        { status: 400 }
+      );
+    }
+
+    const ap = await prisma.aprendiz.findFirst({
+      where: id ? { id } : { numeroDocumento: documento },
+    });
+
+    if (!ap) {
+      return NextResponse.json(
+        { success: false, error: "Aprendiz no encontrado en la base de datos." },
+        { status: 404 }
+      );
+    }
+
+    // Eliminar aprendiz (Prisma schema aplica cascade a tablas satélites)
+    await prisma.aprendiz.delete({
+      where: { id: ap.id },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `El aprendiz ${ap.nombreCompleto} (${ap.numeroDocumento}) fue eliminado correctamente de Supabase.`,
+      documento: ap.numeroDocumento,
+    });
+  } catch (error: any) {
+    console.error("Error al eliminar aprendiz:", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Error al eliminar aprendiz en Supabase" },
       { status: 500 }
     );
   }

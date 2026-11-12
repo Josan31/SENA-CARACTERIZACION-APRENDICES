@@ -11,6 +11,7 @@ import {
   Line,
   Image,
 } from "@react-pdf/renderer";
+import { LOGO_SENA_BASE64 } from "./logoSenaBase64";
 
 // Estilos corporativos SENA para PDF
 const styles = StyleSheet.create({
@@ -35,13 +36,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   logoBox: {
-    width: 38,
-    height: 38,
-    backgroundColor: "#008f4c",
-    borderRadius: 6,
+    width: 44,
+    height: 44,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 8,
+    marginRight: 10,
+  },
+  logoImage: {
+    width: 42,
+    height: 42,
+    objectFit: "contain",
   },
   logoText: {
     color: "#ffffff",
@@ -201,7 +205,7 @@ const styles = StyleSheet.create({
 });
 
 export interface ReporteDocumentoProps {
-  opcion: "pdf" | "zip" | "svg";
+  opcion: "pdf" | "zip" | "svg" | "ejecutivo" | "graficos";
   datosAprendiz: {
     nombre: string;
     documento: string;
@@ -251,12 +255,14 @@ export default function ReporteDocumentoPDF({
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <View style={styles.logoBox}>
-              <Text style={styles.logoText}>SENA</Text>
+              <Image src={LOGO_SENA_BASE64} style={styles.logoImage} />
             </View>
             <View style={styles.headerTitles}>
               <Text style={styles.headerSub}>Servicio Nacional de Aprendizaje</Text>
               <Text style={styles.headerTitle}>
-                {opcion === "zip"
+                {opcion === "ejecutivo"
+                  ? "Reporte Ejecutivo de Caracterización (Resumen Textual)"
+                  : opcion === "graficos" || opcion === "zip"
                   ? "Reporte con Gráficos Individuales"
                   : opcion === "svg"
                   ? "Reporte Vectorial de Caracterización"
@@ -450,40 +456,51 @@ export default function ReporteDocumentoPDF({
               </View>
             </View>
 
-            <View style={styles.radarContainer}>
-              {/* Gráfico Pentágono Vectorial con componentes Svg de @react-pdf/renderer */}
-              <View style={styles.radarBox}>
-                <Svg viewBox="0 0 160 160" width={90} height={90}>
-                  <Polygon points="80,24 131,61 112,122 48,122 29,61" stroke="#94a3b8" strokeWidth={1} fill="none" />
-                  <Polygon points="80,38 118,65 104,111 56,111 42,65" stroke="#e2e8f0" strokeWidth={0.8} fill="none" />
-                  <Line x1="80" y1="78" x2="80" y2="24" stroke="#e2e8f0" strokeWidth={0.8} />
-                  <Line x1="80" y1="78" x2="131" y2="61" stroke="#e2e8f0" strokeWidth={0.8} />
-                  <Line x1="80" y1="78" x2="112" y2="122" stroke="#e2e8f0" strokeWidth={0.8} />
-                  <Line x1="80" y1="78" x2="48" y2="122" stroke="#e2e8f0" strokeWidth={0.8} />
-                  <Line x1="80" y1="78" x2="29" y2="61" stroke="#e2e8f0" strokeWidth={0.8} />
-                  <Polygon points="80,32 122,64 106,114 54,116 38,66" stroke="#059669" strokeWidth={2} fill="#a7f3d0" fillOpacity={0.4} />
-                  <Circle cx={80} cy={32} r={3} fill="#059669" />
-                  <Circle cx={122} cy={64} r={3} fill="#059669" />
-                  <Circle cx={106} cy={114} r={3} fill="#059669" />
-                  <Circle cx={54} cy={116} r={3} fill="#059669" />
-                  <Circle cx={38} cy={66} r={3} fill="#059669" />
-                </Svg>
-                <Text style={styles.radarLabel}>Evaluación Multidimensional (5 Ejes)</Text>
-              </View>
-
-              {/* Dictamen Institucional */}
-              <View style={styles.benefitsBadge}>
-                <Text style={styles.benefitsTitle}>✓ Apto para Beneficios</Text>
-                <Text style={styles.benefitsDesc}>
-                  Cumple con el perfil institucional para apoyos de sostenimiento FIC, subsidio de transporte y bienestar al aprendiz.
+            {opcion === "ejecutivo" ? (
+              <View style={[styles.benefitsBadge, { marginTop: 4, width: "100%", padding: 6 }]}>
+                <Text style={styles.benefitsTitle}>Resumen Ejecutivo de Bienestar al Aprendiz (Solo Texto)</Text>
+                <Text style={[styles.benefitsDesc, { fontSize: 7, lineHeight: 1.35, marginTop: 3 }]}>
+                  • Diagnóstico Global: El aprendiz cuenta con las condiciones de salud y aptitud integral para el desarrollo de su formación profesional en el SENA.
+                  {"\n"}• Focalización Socioeconómica: Se identifica vulnerabilidad socioeconómica moderada en el núcleo familiar. Se recomienda priorizar para apoyos de sostenimiento FIC y auxilios de alimentación/transporte.
+                  {"\n"}• Acompañamiento Institucional: El equipo de Bienestar al Aprendiz mantendrá canal abierto para asesoría integral y orientación pedagógica.
                 </Text>
-                <View style={{ marginTop: 4, width: "100%", borderTopWidth: 1, borderTopColor: "#dcfce7", paddingTop: 3 }}>
-                  <Text style={{ fontSize: 6.5, color: "#166534" }}>
-                    Subsidios: {respuestas.socioeconomica?.apoyosEstatales || "Transporte SENA"} • Etnia: {respuestas.socioeconomica?.grupoEtnico || "Ninguna"}
+              </View>
+            ) : (
+              <View style={styles.radarContainer}>
+                {/* Gráfico Pentágono Vectorial con componentes Svg de @react-pdf/renderer */}
+                <View style={styles.radarBox}>
+                  <Svg viewBox="0 0 160 160" width={90} height={90}>
+                    <Polygon points="80,24 131,61 112,122 48,122 29,61" stroke="#94a3b8" strokeWidth={1} fill="none" />
+                    <Polygon points="80,38 118,65 104,111 56,111 42,65" stroke="#e2e8f0" strokeWidth={0.8} fill="none" />
+                    <Line x1="80" y1="78" x2="80" y2="24" stroke="#e2e8f0" strokeWidth={0.8} />
+                    <Line x1="80" y1="78" x2="131" y2="61" stroke="#e2e8f0" strokeWidth={0.8} />
+                    <Line x1="80" y1="78" x2="112" y2="122" stroke="#e2e8f0" strokeWidth={0.8} />
+                    <Line x1="80" y1="78" x2="48" y2="122" stroke="#e2e8f0" strokeWidth={0.8} />
+                    <Line x1="80" y1="78" x2="29" y2="61" stroke="#e2e8f0" strokeWidth={0.8} />
+                    <Polygon points="80,32 122,64 106,114 54,116 38,66" stroke="#059669" strokeWidth={2} fill="#a7f3d0" fillOpacity={0.4} />
+                    <Circle cx={80} cy={32} r={3} fill="#059669" />
+                    <Circle cx={122} cy={64} r={3} fill="#059669" />
+                    <Circle cx={106} cy={114} r={3} fill="#059669" />
+                    <Circle cx={54} cy={116} r={3} fill="#059669" />
+                    <Circle cx={38} cy={66} r={3} fill="#059669" />
+                  </Svg>
+                  <Text style={styles.radarLabel}>Evaluación Multidimensional (5 Ejes)</Text>
+                </View>
+
+                {/* Dictamen Institucional */}
+                <View style={styles.benefitsBadge}>
+                  <Text style={styles.benefitsTitle}>✓ Apto para Beneficios</Text>
+                  <Text style={styles.benefitsDesc}>
+                    Cumple con el perfil institucional para apoyos de sostenimiento FIC, subsidio de transporte y bienestar al aprendiz.
                   </Text>
+                  <View style={{ marginTop: 4, width: "100%", borderTopWidth: 1, borderTopColor: "#dcfce7", paddingTop: 3 }}>
+                    <Text style={{ fontSize: 6.5, color: "#166534" }}>
+                      Subsidios: {respuestas.socioeconomica?.apoyosEstatales || "Transporte SENA"} • Etnia: {respuestas.socioeconomica?.grupoEtnico || "Ninguna"}
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
+            )}
           </View>
         )}
 

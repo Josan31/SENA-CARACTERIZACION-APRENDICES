@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import {
   TrendingUp,
   FileText,
@@ -333,6 +334,13 @@ export default function PanelResultadosCaracterizacion() {
               </option>
             ))}
           </select>
+          <Link
+            href={`/admin/resultados/${selectedDoc || "1061789456"}`}
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-sena-green hover:bg-sena-green-dark text-white px-3.5 py-2 text-xs font-bold transition-all shadow-xs hover:scale-105 active:scale-95 shrink-0"
+          >
+            <span>Ver Detalle</span>
+            <span>→</span>
+          </Link>
           <button
             type="button"
             onClick={cargarRespuestasReales}

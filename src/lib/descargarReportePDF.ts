@@ -4,7 +4,7 @@ import React from "react";
 import ReporteDocumentoPDF, { ReporteDocumentoProps } from "@/components/reportes/ReporteDocumentoPDF";
 
 export interface DescargarReporteParams {
-  opcion: "pdf" | "zip" | "svg";
+  opcion: "pdf" | "zip" | "svg" | "ejecutivo" | "graficos";
   datosAprendiz: ReporteDocumentoProps["datosAprendiz"];
   secciones: ReporteDocumentoProps["secciones"];
   respuestas: ReporteDocumentoProps["respuestas"];

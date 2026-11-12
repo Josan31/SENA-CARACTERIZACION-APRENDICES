@@ -72,6 +72,7 @@ export class AuthService {
       const passwordValida = this.verificarPasswordAprendiz(
         cleanPass,
         aprendiz.numeroDocumento,
+        aprendiz.nombreCompleto,
         cleanId,
       );
 
@@ -79,7 +80,7 @@ export class AuthService {
         return this.generarRespuestaAprendiz(aprendiz);
       }
       throw new UnauthorizedException(
-        'Contraseña incorrecta para aprendiz. La clave habitual es su documento o 123456.',
+        'Contraseña incorrecta para aprendiz. Tu clave predeterminada es tu número de documento o tu primer nombre.',
       );
     }
 
@@ -263,22 +264,35 @@ export class AuthService {
   private verificarPasswordAprendiz(
     passwordIngresada: string,
     numeroDocumentoAprendiz: string,
+    nombreCompletoAprendiz: string = '',
     cleanId: string,
   ): boolean {
+    const pass = passwordIngresada.trim();
+    const doc = (numeroDocumentoAprendiz || '').trim();
+    const primerNombre = (nombreCompletoAprendiz || '').trim().split(/\s+/)[0] || '';
+    const ultimos4 = doc.slice(-4);
+
+    // 1. En base al número de documento
+    if (pass === doc) return true;
+    if (pass.toLowerCase() === `sena${doc}`.toLowerCase()) return true;
+
+    // 2. En base al nombre
+    if (primerNombre && pass.toLowerCase() === primerNombre.toLowerCase()) return true;
+    if (primerNombre && pass.toLowerCase() === `${primerNombre}${doc}`.toLowerCase()) return true;
+    if (primerNombre && pass.toLowerCase() === `${primerNombre}${ultimos4}`.toLowerCase()) return true;
+
+    // 3. Claves institucionales y de respaldo
     if (
-      passwordIngresada === '123456' ||
-      passwordIngresada === '12345' ||
-      passwordIngresada === 'aprendiz123' ||
-      passwordIngresada === 'aprendiz'
+      pass === '123456' ||
+      pass === '12345' ||
+      pass.toLowerCase() === 'sena2026' ||
+      pass.toLowerCase() === 'aprendiz' ||
+      pass.toLowerCase() === 'aprendiz123'
     ) {
       return true;
     }
 
-    if (passwordIngresada === numeroDocumentoAprendiz) {
-      return true;
-    }
-
-    if (cleanId === 'aprendiz' && passwordIngresada === '123456') {
+    if (cleanId === 'aprendiz' && pass === '123456') {
       return true;
     }
 

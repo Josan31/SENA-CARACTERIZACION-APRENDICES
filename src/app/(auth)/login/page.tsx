@@ -142,34 +142,36 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const authData = await apiClient.post<any>("/auth/login", {
-        identificador: cleanDoc,
-        password: cleanPass,
-        tipoDocumento: docType,
+      // 1. Intentar autenticar contra la API interna de Next.js (/api/auth/login) que consulta Supabase
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identificador: cleanDoc,
+          password: cleanPass,
+          tipoDocumento: docType,
+        }),
       });
 
-      if (authData?.accessToken && authData?.user) {
-        const userPayload = {
-          ...authData.user,
-          tipoDocumento: authData.user.tipoDocumento || docType || "CC",
-          numeroDocumento: authData.user.numeroDocumento || cleanDoc,
-        };
-        saveSession(authData.accessToken, userPayload);
+      const authData = await res.json();
 
+      if (res.ok && authData?.accessToken && authData?.user) {
+        saveSession(authData.accessToken, authData.user);
         if (authData.user.rol === "admin") {
           window.location.href = "/admin";
         } else {
           window.location.href = "/aprendiz";
         }
-      }
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setError(err.message);
-        setIsLoading(false);
         return;
       }
 
-      console.warn("Backend no disponible, ejecutando autenticación local:", err);
+      if (!res.ok && authData?.error) {
+        setError(authData.error);
+        setIsLoading(false);
+        return;
+      }
+    } catch (err) {
+      console.warn("API interna no disponible o error de red, ejecutando autenticación local:", err);
       const authResult = authenticate(cleanDoc, cleanPass);
 
       if (!authResult.success) {
@@ -185,6 +187,7 @@ export default function LoginPage() {
         } else {
           window.location.href = "/aprendiz";
         }
+        return;
       }
     } finally {
       setIsLoading(false);
@@ -367,27 +370,35 @@ export default function LoginPage() {
             />
 
             {/* Contraseña */}
-            <FormField
-              id="password"
-              label="Contraseña"
-              type={showPassword ? "text" : "password"}
-              placeholder="••••••••••••"
-              value={password}
-              onChange={setPassword}
-              prefixIcon={<Lock size={18} />}
-              suffixNode={
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="shrink-0 text-gray-400 hover:text-sena-green transition-colors"
-                  aria-label={
-                    showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
-                  }
-                >
-                  {showPassword ? <Eye size={18} /> : <EyeOff size={18} />}
-                </button>
-              }
-            />
+            <div className="space-y-1.5">
+              <FormField
+                id="password"
+                label="Contraseña"
+                type={showPassword ? "text" : "password"}
+                placeholder="••••••••••••"
+                value={password}
+                onChange={setPassword}
+                prefixIcon={<Lock size={18} />}
+                suffixNode={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="shrink-0 text-gray-400 hover:text-sena-green transition-colors cursor-pointer"
+                    aria-label={
+                      showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                    }
+                  >
+                    {showPassword ? <Eye size={18} /> : <EyeOff size={18} />}
+                  </button>
+                }
+              />
+              <p className="text-[11px] text-slate-500 flex items-center gap-1.5 pl-1">
+                <span>💡</span>
+                <span>
+                  <strong>Clave predeterminada para aprendices:</strong> Tu número de documento o tu primer nombre.
+                </span>
+              </p>
+            </div>
 
             {error && (
               <div

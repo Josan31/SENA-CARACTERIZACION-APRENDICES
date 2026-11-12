@@ -16,6 +16,7 @@ import {
     Wrench,
     XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import PanelResultadosCaracterizacion from "@/components/admin/PanelResultadosCaracterizacion";
@@ -73,13 +74,13 @@ function ResultRow({
       </div>
 
       {/* Detail CTA */}
-      <button
-        type="button"
-        className="flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-sena-green to-sena-green-dark px-4 py-2 text-xs font-bold text-white shadow-sm transition-opacity hover:opacity-90"
+      <Link
+        href={`/admin/resultados/${id}`}
+        className="flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-sena-green to-sena-green-dark px-4 py-2 text-xs font-bold text-white shadow-sm transition-all hover:scale-105 active:scale-95 cursor-pointer"
       >
         <span>Ver Detalle</span>
         <ArrowRight size={13} strokeWidth={2.5} aria-hidden="true" />
-      </button>
+      </Link>
     </article>
   );
 }

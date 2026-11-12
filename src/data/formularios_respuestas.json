@@ -173,5 +173,30 @@
     },
     "fechaActualizacion": "2026-11-10T19:22:11.712Z",
     "aprendizDoc": "aprendiz_default"
+  },
+  {
+    "moduloId": "basica",
+    "respuestas": {
+      "nombre": "Valentina Gómez Mejía",
+      "numDoc": "aprendiz",
+      "tipoDoc": "TI - Tarjeta de Identidad",
+      "correoPersonal": "vgomezm@sena.edu.co",
+      "fechaNac": "2026-11-26",
+      "edad": "25",
+      "sexo": "Hombre",
+      "lgbtiq": "No",
+      "orientacion": "Heterosexual",
+      "estadoCivil": "Casado(a)",
+      "telefono": "325666434",
+      "correoInst": "yhjtnyu@gm.com",
+      "acudiente": "h",
+      "telAcudiente": "h",
+      "parentesco": "Cónyuge / Pareja",
+      "direccion": "CR 28 B  7  12",
+      "municipio": "PALMIRA",
+      "estrato": "Estrato 5"
+    },
+    "fechaActualizacion": "2026-11-12T01:23:35.721Z",
+    "aprendizDoc": "aprendiz_default"
   }
 ]

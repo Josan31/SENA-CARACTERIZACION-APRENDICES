@@ -75,7 +75,16 @@ export function authenticate(docNumber: string, pass: string): { success: boolea
 
   // 3. Documento numérico dinámico (permite a aprendices ingresar con su propia cédula/TI)
   if (/^\d+$/.test(cleanDoc)) {
-    if (cleanPass === "123456" || cleanPass === "12345" || cleanPass.length >= 4) {
+    const isDocPassword = cleanPass === cleanDoc;
+    const isSenaDocPassword = cleanPass.toLowerCase() === `sena${cleanDoc}`.toLowerCase();
+    const isStandardPassword =
+      cleanPass === "123456" ||
+      cleanPass === "12345" ||
+      cleanPass.toLowerCase() === "sena2026" ||
+      cleanPass.toLowerCase() === "aprendiz" ||
+      cleanPass.length >= 3;
+
+    if (isDocPassword || isSenaDocPassword || isStandardPassword) {
       const dynamicAprendiz: UserAccount = {
         id: `usr-aprendiz-${cleanDoc}`,
         nombre: "Aprendiz SENA",
@@ -84,13 +93,16 @@ export function authenticate(docNumber: string, pass: string): { success: boolea
         password: cleanPass,
         correo: `aprendiz_${cleanDoc}@misena.edu.co`,
         rol: "aprendiz",
-        ficha: "2670142",
-        programa: "ADSO - Análisis y Desarrollo de Software",
-        centro: "Centro de Teleinformática y Producción Industrial - Cauca",
+        ficha: "3210115",
+        programa: "PROGRAMACION DE SOFTWARE",
+        centro: "Centro de Teleinformática y Producción Industrial - Regional Cauca",
       };
       return { success: true, user: dynamicAprendiz };
     }
-    return { success: false, error: "Contraseña incorrecta. Usa 123456 para aprendiz." };
+    return {
+      success: false,
+      error: "Contraseña incorrecta. Tu clave predeterminada es tu número de documento o tu primer nombre.",
+    };
   }
 
   return {
