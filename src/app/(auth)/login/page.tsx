@@ -1,7 +1,7 @@
 "use client";
 
 import { authenticate } from "@/lib/users";
-import { saveSession } from "@/lib/auth";
+import { saveSession, getDefaultRouteForUser } from "@/lib/auth";
 import { apiClient, ApiClientError } from "@/lib/api-client";
 import {
   AlertCircle,
@@ -112,6 +112,23 @@ function FormField({
    Main Page Component
 ───────────────────────────────────────────────────────── */
 
+interface AuthApiResponse {
+  accessToken: string;
+  expiresIn: string;
+  user: {
+    id: string;
+    nombre: string;
+    correo: string;
+    rol: string;
+    tipo?: "funcionario" | "aprendiz";
+    tipoDocumento?: string;
+    numeroDocumento?: string;
+    ficha?: string;
+    programa?: string;
+    centro?: string;
+  };
+}
+
 export default function LoginPage() {
   const router = useRouter();
 
@@ -142,6 +159,7 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
+<<<<<<< HEAD
       // 1. Intentar autenticar contra la API interna de Next.js (/api/auth/login) que consulta Supabase
       const res = await fetch("/api/auth/login", {
         method: "POST",
@@ -151,10 +169,17 @@ export default function LoginPage() {
           password: cleanPass,
           tipoDocumento: docType,
         }),
+=======
+      const authData = await apiClient.post<AuthApiResponse>("/auth/login", {
+        identificador: cleanDoc,
+        password: cleanPass,
+        tipoDocumento: docType,
+>>>>>>> d8baf918ee5528c49d35382274cd95b5c08d970d
       });
 
       const authData = await res.json();
 
+<<<<<<< HEAD
       if (res.ok && authData?.accessToken && authData?.user) {
         saveSession(authData.accessToken, authData.user);
         if (authData.user.rol === "admin") {
@@ -162,6 +187,15 @@ export default function LoginPage() {
         } else {
           window.location.href = "/aprendiz";
         }
+=======
+        const targetUrl = getDefaultRouteForUser(userPayload);
+        window.location.href = targetUrl;
+      }
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(err.message);
+        setIsLoading(false);
+>>>>>>> d8baf918ee5528c49d35382274cd95b5c08d970d
         return;
       }
 
@@ -182,12 +216,17 @@ export default function LoginPage() {
 
       if (typeof window !== "undefined" && authResult.user) {
         saveSession("demo_token", authResult.user);
+<<<<<<< HEAD
         if (authResult.user.rol === "admin") {
           window.location.href = "/admin";
         } else {
           window.location.href = "/aprendiz";
         }
         return;
+=======
+        const targetUrl = getDefaultRouteForUser(authResult.user);
+        window.location.href = targetUrl;
+>>>>>>> d8baf918ee5528c49d35382274cd95b5c08d970d
       }
     } finally {
       setIsLoading(false);

@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -17,6 +18,7 @@ import {
   FileText,
   Clock,
 } from "lucide-react";
+<<<<<<< HEAD
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect, useMemo } from "react";
@@ -44,6 +46,103 @@ interface AprendizResultItem {
   createdAt: string;
 }
 
+=======
+
+import Image from "next/image";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { BackButton } from "@/components/admin/BackButton";
+
+/* ─────────────────────────────────────────────────────────
+   Data
+───────────────────────────────────────────────────────── */
+
+const RESULTS = [
+  { id: 472851, title: "Técnico en Desarrollo de Software",            icon: Code2      },
+  { id: 951360, title: "Tecnólogo en Gestión Empresarial",             icon: Settings   },
+  { id: 180394, title: "Técnico en Mantenimiento de Equipos Biomédicos",icon: Wrench    },
+  { id: 647219, title: "Técnico en Análisis y Desarrollo de S.I.",     icon: TrendingUp },
+  { id: 395617, title: "Técnico en Cocina Nacional e Internacional",   icon: ChefHat   },
+  { id: 518032, title: "Tecnólogo en Producción Multimedia",           icon: Film       },
+  { id: 837956, title: "Técnico en Contabilidad y Finanzas",           icon: DollarSign },
+] as const;
+
+const SUMMARY = {
+  total:    7,
+  approved: 6,
+  ongoing:  1,
+};
+
+/* ─────────────────────────────────────────────────────────
+   Sub-components
+───────────────────────────────────────────────────────── */
+
+function ResultRow({
+  id,
+  title,
+  icon: Icon,
+}: {
+  id: number;
+  title: string;
+  icon: React.ElementType;
+}) {
+
+  // Inicializa el sistema de navegación de Next.js.
+  const router = useRouter();
+
+  return (
+    <article className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
+
+      {/* Icon badge */}
+      <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#e8f8f0] to-[#c8eedd]">
+        <span
+          className="absolute left-0 top-0 h-4 w-4 bg-gradient-to-br from-sena-green to-sena-green-dark"
+          style={{ clipPath: "polygon(0 0, 100% 0, 0 100%)" }}
+          aria-hidden="true"
+        />
+
+        <Icon
+          size={20}
+          className="relative text-sena-green-dark"
+          strokeWidth={2}
+        />
+      </div>
+
+      {/* Text */}
+      <div className="flex-1 min-w-0">
+        <h3 className="text-sm font-bold text-sena-navy truncate">
+          {title}
+        </h3>
+
+        <p className="text-xs font-medium text-gray-400 mt-0.5">
+          Identificación: {id}
+        </p>
+      </div>
+
+      {/* Detail CTA */}
+      <button
+        type="button"
+        onClick={() => router.push("/admin/resultados/resultados-0.1")}
+        className="flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-sena-green to-sena-green-dark px-4 py-2 text-xs font-bold text-white shadow-sm transition-opacity hover:opacity-90"
+      >
+        <span>Ver Detalle</span>
+
+        <ArrowRight
+          size={13}
+          strokeWidth={2.5}
+          aria-hidden="true"
+        />
+      </button>
+
+    </article>
+  );
+}
+
+
+/* ─────────────────────────────────────────────────────────
+   Page
+───────────────────────────────────────────────────────── */
+>>>>>>> d8baf918ee5528c49d35382274cd95b5c08d970d
 export default function ResultadosPage() {
   const [query, setQuery] = useState("");
   const [selectedFicha, setSelectedFicha] = useState("todas");
@@ -138,6 +237,7 @@ export default function ResultadosPage() {
             </div>
           </div>
 
+<<<<<<< HEAD
           <button
             type="button"
             onClick={cargarDatos}
@@ -146,6 +246,20 @@ export default function ResultadosPage() {
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
             <span>Actualizar</span>
           </button>
+=======
+      <div className="flex flex-1 gap-6 p-8 flex-col">
+        {/* ── Page Header ── */}
+        <div className="flex items-center gap-4">
+          <BackButton href="/admin" label="Volver al panel principal" />
+          <div>
+            <h1 className="text-2xl font-black text-sena-navy tracking-tight">
+              Administración de Resultados
+            </h1>
+            <p className="mt-1 text-sm font-medium text-gray-500">
+              Consulta y gestiona los resultados de tus programas y fichas de formación.
+            </p>
+          </div>
+>>>>>>> d8baf918ee5528c49d35382274cd95b5c08d970d
         </div>
 
         <div className="flex flex-col lg:flex-row gap-6">
