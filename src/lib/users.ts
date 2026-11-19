@@ -57,14 +57,9 @@ export const USERS: UserAccount[] = [
 
 /**
  * Función de autenticación oficial del sistema
-<<<<<<< HEAD
  * - Administrador: documento '1098765432' o 'admin' / contraseña 'Admin2026*' o '12345'
- * - Aprendiz: número de documento / contraseña: su documento o primer nombre
-=======
- * - Administrador: documento 'admin' o 'admin@sena.edu.co' / contraseña '12345'
  * - Líder Bienestar: documento 'lider' o 'lider.demo@ejemplo.com' / contraseña '12345'
- * - Aprendiz: documento 'aprendiz' / contraseña '123456'
->>>>>>> d8baf918ee5528c49d35382274cd95b5c08d970d
+ * - Aprendiz: número de documento / contraseña: su documento o primer nombre
  */
 export function authenticate(docNumber: string, pass: string): { success: boolean; user?: UserAccount; error?: string } {
   const cleanDoc = docNumber.trim().toLowerCase();
@@ -77,47 +72,30 @@ export function authenticate(docNumber: string, pass: string): { success: boolea
     return { success: false, error: "Por favor ingresa tu contraseña." };
   }
 
-<<<<<<< HEAD
-  // 1. Acceso Administrador (documento '1098765432', 'admin', '1000000000')
+  // 1. Acceso Administrador (documento '1098765432', 'admin', '1000000000', correos admin)
   if (
     cleanDoc === "admin" ||
     cleanDoc === "1098765432" ||
     cleanDoc === "1000000000" ||
-    cleanDoc === "admin@sena.edu.co" ||
-    cleanDoc.includes("admin")
-  ) {
-    if (
-      cleanPass === "Admin2026*" ||
-      cleanPass === "12345" ||
-      cleanPass === "admin123" ||
-      cleanPass === "admin" ||
-      cleanPass === "1098765432"
-=======
-  // 1. Acceso Administrador (documento 'admin', cédula 1098765432 o correos admin)
-  if (
-    cleanDoc === "admin" ||
-    cleanDoc === "1098765432" ||
     cleanDoc === "admin@sena.edu.co" ||
     cleanDoc === "admin.demo@ejemplo.com" ||
     cleanDoc === "carestrepo@sena.edu.co" ||
     cleanDoc.includes("admin")
   ) {
     if (
+      cleanPass === "Admin2026*" ||
       cleanPass === "12345" ||
       cleanPass === "admin123" ||
       cleanPass === "Admin123*" ||
       cleanPass === "admin" ||
+      cleanPass === "1098765432" ||
       cleanPass === "demo-no-produccion"
->>>>>>> d8baf918ee5528c49d35382274cd95b5c08d970d
     ) {
       return { success: true, user: USERS[0] };
     }
     return { success: false, error: "Contraseña incorrecta. Por favor verifica tus credenciales." };
   }
 
-<<<<<<< HEAD
-  // 2. Acceso Aprendiz de prueba (documento 'aprendiz')
-=======
   // 2. Acceso Líder de Bienestar
   if (
     cleanDoc === "lider" ||
@@ -127,11 +105,10 @@ export function authenticate(docNumber: string, pass: string): { success: boolea
     if (cleanPass === "12345" || cleanPass === "demo-no-produccion" || cleanPass === "lider123") {
       return { success: true, user: USERS[1] };
     }
-    return { success: false, error: "Contraseña incorrecta para Líder de Bienestar. La contraseña es 12345." };
+    return { success: false, error: "Contraseña incorrecta. Por favor verifica tus credenciales." };
   }
 
   // 3. Acceso Aprendiz Demo (documento 'aprendiz' o documento 1114243334)
->>>>>>> d8baf918ee5528c49d35382274cd95b5c08d970d
   if (cleanDoc === "aprendiz" || cleanDoc === "1114243334") {
     if (cleanPass === "123456" || cleanPass === "aprendiz123" || cleanPass === "aprendiz") {
       return { success: true, user: USERS[2] };
