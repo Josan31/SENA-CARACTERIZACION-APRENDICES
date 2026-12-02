@@ -5,6 +5,7 @@
  */
 
 import { getToken, clearSession } from './auth';
+import { GENERIC_ERROR_MESSAGE, isTechnicalMessage } from './error-messages';
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -45,16 +46,26 @@ async function request<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiClientError(503, GENERIC_ERROR_MESSAGE, null, null);
+  }
 
   const isJson = response.headers
     .get('content-type')
     ?.includes('application/json');
 
-  const data = isJson ? await response.json() : await response.text();
+  let data: any;
+  try {
+    data = isJson ? await response.json() : await response.text();
+  } catch {
+    data = null;
+  }
 
   if (!response.ok) {
     // Si la sesión expiró o el token fue revocado (401) y no estamos en login, cerrar sesión
@@ -65,17 +76,20 @@ async function request<T>(
       }
     }
 
+    const backendMessage =
+      typeof data?.message === 'string' ? data.message : null;
     const message =
-      data?.message ||
-      (Array.isArray(data?.errors) ? data.errors.join(', ') : null) ||
-      response.statusText ||
-      'Error de comunicación con el servidor institucional';
+      response.status >= 500 ||
+      !backendMessage ||
+      isTechnicalMessage(backendMessage)
+        ? GENERIC_ERROR_MESSAGE
+        : backendMessage;
 
     throw new ApiClientError(
       response.status,
       message,
-      data?.errors,
-      data,
+      null,
+      null,
     );
   }
 
@@ -85,6 +99,62 @@ async function request<T>(
   }
 
   return data as T;
+}
+
+export async function downloadFile(
+  endpoint: string,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const url = endpoint.startsWith('http')
+    ? endpoint
+    : `${API_BASE_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+
+  const headers = new Headers();
+  const token = getToken();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, { method: 'GET', headers });
+  } catch {
+    throw new ApiClientError(503, GENERIC_ERROR_MESSAGE, null, null);
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      clearSession();
+      if (typeof window !== 'undefined') {
+        window.location.href = '/login';
+      }
+    }
+
+    const isJson = response.headers
+      .get('content-type')
+      ?.includes('application/json');
+    let data: any;
+    try {
+      data = isJson ? await response.json() : await response.text();
+    } catch {
+      data = null;
+    }
+    const backendMessage =
+      typeof data?.message === 'string' ? data.message : null;
+    const message =
+      response.status >= 500 ||
+      !backendMessage ||
+      isTechnicalMessage(backendMessage)
+        ? GENERIC_ERROR_MESSAGE
+        : backendMessage;
+
+    throw new ApiClientError(response.status, message, null, null);
+  }
+
+  const disposition = response.headers.get('content-disposition');
+  const filename =
+    disposition?.match(/filename="?([^";]+)"?/i)?.[1] ?? null;
+
+  return { blob: await response.blob(), filename };
 }
 
 export const apiClient = {

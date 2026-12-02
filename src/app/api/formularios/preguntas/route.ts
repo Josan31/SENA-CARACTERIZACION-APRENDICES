@@ -56,10 +56,10 @@ export async function GET(req: NextRequest) {
       success: true,
       preguntas: allData,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error en GET /api/formularios/preguntas:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Error al obtener preguntas" },
+      { success: false, error: "No se pudieron obtener las preguntas." },
       { status: 500 }
     );
   }
@@ -97,13 +97,13 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Preguntas del módulo "${moduloId}" guardadas y sincronizadas en el backend.`,
+      message: `Preguntas del módulo "${moduloId}" guardadas.`,
       count: preguntas.length,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error en POST /api/formularios/preguntas:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Error al guardar preguntas" },
+      { success: false, error: "No se pudieron guardar las preguntas." },
       { status: 500 }
     );
   }

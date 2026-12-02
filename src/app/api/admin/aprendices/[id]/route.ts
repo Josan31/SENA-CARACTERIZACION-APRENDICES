@@ -22,9 +22,12 @@ export async function GET(
         cleanId
       );
 
-    const whereClause: any = isUuid
-      ? { OR: [{ id: cleanId }, { numeroDocumento: cleanId }] }
-      : { OR: [{ numeroDocumento: cleanId }, { usuario: cleanId }] };
+    const whereClause: any = {
+      deletedAt: null,
+      ...(isUuid
+        ? { OR: [{ id: cleanId }, { numeroDocumento: cleanId }] }
+        : { OR: [{ numeroDocumento: cleanId }, { usuario: cleanId }] }),
+    };
 
     const ap = await prisma.aprendiz.findFirst({
       where: whereClause,
@@ -248,12 +251,12 @@ export async function GET(
         },
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error al obtener detalle del aprendiz:", error);
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Error al consultar aprendiz en la base de datos",
+        error: "No se pudo cargar la información, intenta de nuevo.",
       },
       { status: 500 }
     );

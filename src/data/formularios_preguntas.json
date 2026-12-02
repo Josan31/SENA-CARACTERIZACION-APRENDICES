@@ -6,7 +6,7 @@
       "seccion": "Datos Personales",
       "label": "Nombres y Apellidos Completos",
       "tipo": "select",
-      "placeholder": "Ej: Valentina Gómez Mejía",
+      "placeholder": "Ej: Ana Pérez",
       "requerido": true,
       "orden": 1,
       "activo": true,

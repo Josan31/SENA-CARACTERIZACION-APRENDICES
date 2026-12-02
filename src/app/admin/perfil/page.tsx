@@ -13,9 +13,11 @@ import {
   ShieldCheck,
   CircleUserRound,
 } from "lucide-react";
-import Link from "next/link";
 import { useCurrentUser, getInitials } from "@/hooks/useCurrentUser";
 import { BackButton } from "@/components/admin/BackButton";
+import { LogoutButton } from "@/components/auth/LogoutButton";
+import { ProfileEditor } from "@/components/auth/ProfileEditor";
+import { rolLabel } from "@/lib/roles";
 
 /* ─────────────────────────────────────────────────────────
    Types
@@ -69,12 +71,16 @@ function SectionHeader({
   );
 }
 
-function DecorativeEdit() {
+function DecorativeEdit({ onClick }: { onClick?: () => void }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b]">
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b]"
+    >
       <Pencil size={12} />
       Editar
-    </span>
+    </button>
   );
 }
 
@@ -108,28 +114,18 @@ function InitialsAvatar({
 }
 
 /* ─────────────────────────────────────────────────────────
-   Map internal role keys → human-readable label
-───────────────────────────────────────────────────────── */
-function formatRole(rol: string): string {
-  const map: Record<string, string> = {
-    admin: "Administrador",
-    lider_bienestar: "Líder de Bienestar",
-    aprendiz: "Aprendiz",
-  };
-  return map[rol] ?? rol;
-}
-
-/* ─────────────────────────────────────────────────────────
    Page
 ───────────────────────────────────────────────────────── */
 export default function PerfilAdministradorPage() {
   const user = useCurrentUser();
 
-  const nombre = user?.nombre ?? "Administrador SENA";
-  const correo = user?.correo ?? "—";
-  const rol = user ? formatRole(user.rol) : "Administrador";
-  const tipoDocumento = user?.tipoDocumento ?? "—";
-  const centro = user?.centro ?? "—";
+  const [editando, setEditando] = React.useState(false);
+
+  const nombre = user?.nombre?.trim() || "No registrado";
+  const correo = user?.correo || "No registrado";
+  const rol = rolLabel(user?.rol);
+  const tipoDocumento = user?.tipoDocumento || "No registrado";
+  const centro = [user?.regional, user?.centro].filter(Boolean).join(" · ") || "No registrado";
   const initials = getInitials(nombre);
 
   return (
@@ -137,8 +133,9 @@ export default function PerfilAdministradorPage() {
       <div className="mx-auto max-w-[1440px] overflow-hidden rounded-2xl border border-white/80 bg-white/75 shadow-[0_12px_45px_rgba(20,100,100,0.08)]">
         <div className="p-4 sm:p-7 lg:p-8">
           {/* ── Back button ── */}
-          <div className="mb-5">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <BackButton href="/admin" label="Volver al panel principal" />
+            <LogoutButton className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50" />
           </div>
           {/* ── Hero row ── */}
           <section className="grid gap-5 border-b border-[#e4f1ef] pb-6 md:grid-cols-[minmax(0,1fr)_300px] md:items-center">
@@ -175,6 +172,20 @@ export default function PerfilAdministradorPage() {
               </div>
             </div>
           </section>
+
+          {editando && (
+            <div className="pt-5">
+              <ProfileEditor
+                tipo="funcionario"
+                nombreInicial={user?.nombre ?? ""}
+                telefonoInicial={user?.telefono ?? ""}
+                onSaved={() => {
+                  setEditando(false);
+                  window.location.reload();
+                }}
+              />
+            </div>
+          )}
 
           {/* ── Tabs ── */}
           <nav
@@ -218,7 +229,7 @@ export default function PerfilAdministradorPage() {
                     icon={<UserRound size={16} />}
                     title="Avatar de perfil"
                   />
-                  <DecorativeEdit />
+                  <DecorativeEdit onClick={() => setEditando(true)} />
                 </div>
 
                 <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
@@ -244,7 +255,7 @@ export default function PerfilAdministradorPage() {
                     icon={<UserRound size={16} />}
                     title="Información personal"
                   />
-                  <DecorativeEdit />
+                  <DecorativeEdit onClick={() => setEditando(true)} />
                 </div>
 
                 <InfoRow
@@ -265,7 +276,7 @@ export default function PerfilAdministradorPage() {
                 <InfoRow
                   icon={<CalendarDays size={16} />}
                   label="Fecha de nacimiento"
-                  value="DD/MM/AAAA"
+                  value="No registrado"
                 />
               </section>
             </div>
@@ -278,7 +289,7 @@ export default function PerfilAdministradorPage() {
                     icon={<ContactRound size={16} />}
                     title="Información de contacto"
                   />
-                  <DecorativeEdit />
+                  <DecorativeEdit onClick={() => setEditando(true)} />
                 </div>
 
                 <InfoRow
@@ -289,7 +300,7 @@ export default function PerfilAdministradorPage() {
                 <InfoRow
                   icon={<Phone size={16} />}
                   label="Teléfono"
-                  value="Número de contacto"
+                  value={user?.telefono || "No registrado"}
                 />
                 <InfoRow
                   icon={<MapPin size={16} />}

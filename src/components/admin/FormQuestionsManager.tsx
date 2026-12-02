@@ -68,14 +68,19 @@ export default function FormQuestionsManager({
   const [opcionesForm, setOpcionesForm] = useState<string[]>(["Opción 1", "Opción 2"]);
   const [nuevaOpcionInput, setNuevaOpcionInput] = useState("");
 
-  const cargarPreguntas = () => {
-    const list = getPreguntasModulo(moduloId);
-    setPreguntas(list);
+  const cargarPreguntas = async () => {
+    try {
+      const { apiClient } = await import("@/lib/api-client");
+      const lista = await apiClient.get<PreguntaFormulario[]>(`/formularios/${encodeURIComponent(moduloId)}/preguntas`);
+      setPreguntas(lista.length > 0 ? lista : getPreguntasModulo(moduloId));
+    } catch {
+      setPreguntas(getPreguntasModulo(moduloId));
+    }
   };
 
   // Carga inicial y escucha el evento global para sincronizar cambios entre pestañas
   useEffect(() => {
-    cargarPreguntas();
+    void cargarPreguntas();
 
     const handleActualizacion = (e: any) => {
       if (!e.detail || e.detail.moduloId === moduloId) {
@@ -200,9 +205,9 @@ export default function FormQuestionsManager({
     const ok = await savePreguntasModulo(moduloId, preguntas);
     setGuardandoBackend(false);
     if (ok) {
-      mostrarAviso("Formulario y preguntas sincronizadas con éxito en el backend.");
+      mostrarAviso("Formulario y preguntas guardados con éxito.");
     } else {
-      mostrarAviso("Guardado en local. No fue posible contactar el servidor remoto.");
+      mostrarAviso("No se pudo guardar. Intenta de nuevo.");
     }
   };
 

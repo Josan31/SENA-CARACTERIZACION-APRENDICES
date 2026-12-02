@@ -33,6 +33,8 @@ import {
   Calendar,
 } from "lucide-react";
 import { descargarReportePDF } from "@/lib/descargarReportePDF";
+import { getUser } from "@/lib/auth";
+import { safeErrorMessage } from "@/lib/error-messages";
 
 interface AprendizDetalle {
   id: string;
@@ -136,10 +138,10 @@ export default function DetalleResultadosAprendizPage() {
         if (data.success && data.aprendiz) {
           setAprendiz(data.aprendiz);
         } else {
-          setError(data.error || "No fue posible encontrar al aprendiz.");
+          setError("No fue posible encontrar al aprendiz.");
         }
       } catch (err: any) {
-        setError(err.message || "Error al conectar con la base de datos.");
+        setError(safeErrorMessage(err, "No se pudo cargar la información."));
       } finally {
         setLoading(false);
       }
@@ -164,7 +166,7 @@ export default function DetalleResultadosAprendizPage() {
             tipoDoc: aprendiz.tipoDocumento,
             programa: aprendiz.programa,
             ficha: aprendiz.ficha,
-            centro: "Centro de Teleinformática y Producción Industrial - Regional Cauca",
+            centro: getUser()?.centro || "",
             radicado: aprendiz.radicado,
             fechaRadicado: new Date().toLocaleDateString("es-CO", {
               year: "numeric",
@@ -217,7 +219,7 @@ export default function DetalleResultadosAprendizPage() {
         } else {
           setDownloadMsg({
             type: "error",
-            text: res.error || "Error al compilar el reporte PDF.",
+            text: "No se pudo crear el reporte.",
           });
         }
       } else {
@@ -230,7 +232,7 @@ export default function DetalleResultadosAprendizPage() {
     } catch (err: any) {
       setDownloadMsg({
         type: "error",
-        text: err.message || "Error al procesar la solicitud de reporte.",
+        text: safeErrorMessage(err, "No se pudo procesar el reporte."),
       });
     } finally {
       setIsGenerating(false);
@@ -249,7 +251,7 @@ export default function DetalleResultadosAprendizPage() {
           Cargando detalles de resultados del aprendiz...
         </p>
         <p className="text-xs text-slate-400 mt-1">
-          Sincronizando registros con Supabase PostgreSQL
+          Actualizando registros
         </p>
       </div>
     );
@@ -267,7 +269,7 @@ export default function DetalleResultadosAprendizPage() {
             No se pudo cargar el aprendiz
           </h2>
           <p className="text-xs text-slate-500 mb-6">
-            {error || "El registro solicitado no existe en la base de datos."}
+            {error || "El registro solicitado no existe."}
           </p>
           <button
             onClick={() => router.push("/admin/resultados")}

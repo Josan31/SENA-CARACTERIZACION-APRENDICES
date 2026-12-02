@@ -1,10 +1,23 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import bcrypt from 'bcrypt';
 import { PrismaService } from '../../database/prisma.service.js';
+import { PRISMA_TRANSACTION_OPTIONS } from '../../database/prisma.constants.js';
 import type { JwtPayload } from '../../common/strategies/jwt.strategy.js';
+import { AuditoriaService } from '../auditoria/auditoria.service.js';
+import {
+  ACCIONES_AUDITORIA,
+  ENTIDADES_AUDITORIA,
+} from '../auditoria/auditoria.constants.js';
 import { LoginDto } from './dto/login.dto.js';
+import { CambiarPasswordDto } from './dto/cambiar-password.dto.js';
+import { EditarPerfilDto } from './dto/editar-perfil.dto.js';
 import { AuthResponseDto, AuthUserDto } from './dto/auth-response.dto.js';
 
 @Injectable()
@@ -15,6 +28,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   /**
@@ -42,7 +56,6 @@ export class AuthService {
       const passwordValida = await this.verificarPasswordFuncionario(
         cleanPass,
         usuarioSena.password,
-        cleanId,
       );
 
       if (passwordValida) {
@@ -73,7 +86,6 @@ export class AuthService {
         cleanPass,
         aprendiz.numeroDocumento,
         aprendiz.nombreCompleto,
-        cleanId,
       );
 
       if (passwordValida) {
@@ -82,31 +94,6 @@ export class AuthService {
       throw new UnauthorizedException(
         'Contraseña incorrecta para aprendiz. Tu clave predeterminada es tu número de documento o tu primer nombre.',
       );
-    }
-
-    // --------------------------------------------------------------------------
-    // 3. FALLBACK DE DESARROLLO (si la base de datos no tiene los registros demo)
-    // --------------------------------------------------------------------------
-    if (
-      (cleanId === 'admin' ||
-        cleanId === '1098765432' ||
-        cleanId === 'admin@sena.edu.co' ||
-        cleanId === 'admin.demo@ejemplo.com') &&
-      (cleanPass === '12345' ||
-        cleanPass === 'admin123' ||
-        cleanPass === 'Admin123*' ||
-        cleanPass === 'demo-no-produccion')
-    ) {
-      return this.generarRespuestaDemoAdmin();
-    }
-
-    if (cleanId === 'aprendiz' && (cleanPass === '123456' || cleanPass === 'aprendiz123')) {
-      if (cleanTipoDoc && cleanTipoDoc !== 'TI') {
-        throw new UnauthorizedException(
-          "Discrepancia en el documento: El aprendiz demo figura en el SENA con TI - Tarjeta de Identidad. Por favor selecciona 'TI'.",
-        );
-      }
-      return this.generarRespuestaDemoAprendiz();
     }
 
     throw new UnauthorizedException(
@@ -119,25 +106,27 @@ export class AuthService {
    */
   async obtenerPerfil(payload: JwtPayload): Promise<AuthUserDto> {
     if (payload.tipo === 'funcionario') {
-      const user = await this.prisma.usuario.findUnique({
-        where: { id: payload.sub },
+      const user = await this.prisma.usuario.findFirst({
+        where: { id: payload.sub, deletedAt: null },
       });
-      if (user) {
+      if (user && user.activo) {
         return {
           id: user.id,
           nombre: user.nombre,
           correo: user.correo,
           rol: user.rol,
           tipo: 'funcionario',
+          telefono: user.telefono,
           tipoDocumento: payload.tipoDocumento || 'CC',
           centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+          debeRestablecerPassword: user.debeRestablecerPassword,
         };
       }
     }
 
     if (payload.tipo === 'aprendiz') {
-      const aprendiz = await this.prisma.aprendiz.findUnique({
-        where: { id: payload.sub },
+      const aprendiz = await this.prisma.aprendiz.findFirst({
+        where: { id: payload.sub, deletedAt: null },
         include: {
           tipoDocumento: true,
           formaciones: {
@@ -165,6 +154,7 @@ export class AuthService {
           tipo: 'aprendiz',
           tipoDocumento: codigoTipoDoc,
           numeroDocumento: aprendiz.numeroDocumento,
+          telefono: aprendiz.telefono,
           ficha: formacionActiva?.ficha?.numeroFicha || payload.ficha || '2670142',
           programa:
             formacionActiva?.ficha?.programa?.valor ||
@@ -180,13 +170,178 @@ export class AuthService {
       id: payload.sub,
       nombre: payload.nombre,
       correo: payload.correo,
-      rol: payload.rol,
-      tipo: payload.tipo,
-      tipoDocumento: payload.tipoDocumento || 'CC',
+        rol: payload.rol,
+        tipo: payload.tipo,
+        telefono: null,
+        tipoDocumento: payload.tipoDocumento || 'CC',
       numeroDocumento: payload.numeroDocumento,
       ficha: payload.ficha,
       programa: payload.programa,
       centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+    };
+  }
+
+  async editarPerfil(
+    payload: JwtPayload,
+    dto: EditarPerfilDto,
+  ): Promise<AuthUserDto> {
+    const nombre = dto.nombre?.trim();
+    if (nombre !== undefined && nombre.length < 2) {
+      throw new BadRequestException('El nombre debe tener al menos 2 caracteres.');
+    }
+
+    if (payload.tipo === 'funcionario') {
+      const usuario = await this.prisma.usuario.findFirst({
+        where: { id: payload.sub, deletedAt: null, activo: true },
+      });
+      if (!usuario) throw new UnauthorizedException('No se pudo validar tu sesión.');
+
+      const data: { nombre?: string; telefono?: string | null } = {};
+      if (nombre !== undefined) data.nombre = nombre;
+      if (dto.telefono !== undefined) data.telefono = dto.telefono.trim() || null;
+
+      return this.prisma.$transaction(async (tx) => {
+        const anterior = { ...usuario };
+        const actualizado = await tx.usuario.update({ where: { id: usuario.id }, data });
+        await this.auditoria.registrar(tx, {
+          entidad: ENTIDADES_AUDITORIA.USUARIO,
+          entidadId: usuario.id,
+          accion: ACCIONES_AUDITORIA.ACTUALIZAR,
+          datosAnteriores: anterior,
+          datosNuevos: actualizado,
+        });
+
+        return {
+          id: actualizado.id,
+          nombre: actualizado.nombre,
+          correo: actualizado.correo,
+          rol: actualizado.rol,
+          tipo: 'funcionario',
+          telefono: actualizado.telefono,
+          tipoDocumento: payload.tipoDocumento || 'CC',
+          centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+          debeRestablecerPassword: actualizado.debeRestablecerPassword,
+        };
+      }, PRISMA_TRANSACTION_OPTIONS);
+    }
+
+    const aprendiz = await this.prisma.aprendiz.findFirst({
+      where: {
+        deletedAt: null,
+        OR: [
+          { id: payload.sub },
+          { numeroDocumento: payload.numeroDocumento || '' },
+          { usuario: payload.numeroDocumento || '' },
+        ],
+      },
+    });
+    if (!aprendiz) throw new UnauthorizedException('No se pudo validar tu sesión.');
+
+    const data: {
+      nombreCompleto?: string;
+      telefono?: string | null;
+      contactoEmergenciaNombre?: string | null;
+      contactoEmergenciaTelefono?: string | null;
+    } = {};
+    if (nombre !== undefined) data.nombreCompleto = nombre;
+    if (dto.telefono !== undefined) data.telefono = dto.telefono.trim() || null;
+    if (dto.contactoNombre !== undefined) data.contactoEmergenciaNombre = dto.contactoNombre.trim() || null;
+    if (dto.contactoTelefono !== undefined) data.contactoEmergenciaTelefono = dto.contactoTelefono.trim() || null;
+
+    return this.prisma.$transaction(async (tx) => {
+      const anterior = { ...aprendiz };
+      const actualizado = await tx.aprendiz.update({ where: { id: aprendiz.id }, data });
+      await this.auditoria.registrar(tx, {
+        entidad: ENTIDADES_AUDITORIA.APRENDIZ,
+        entidadId: aprendiz.id,
+        accion: ACCIONES_AUDITORIA.ACTUALIZAR,
+        datosAnteriores: anterior,
+        datosNuevos: actualizado,
+      });
+
+      return {
+        id: actualizado.id,
+        nombre: actualizado.nombreCompleto,
+        correo: actualizado.correoInstitucional || actualizado.correoPersonal,
+        rol: 'aprendiz',
+        tipo: 'aprendiz',
+        tipoDocumento: aprendiz.tipoDocumentoId,
+        numeroDocumento: actualizado.numeroDocumento,
+        telefono: actualizado.telefono,
+        contactoEmergenciaNombre: actualizado.contactoEmergenciaNombre,
+        contactoEmergenciaTelefono: actualizado.contactoEmergenciaTelefono,
+        centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+      };
+    }, PRISMA_TRANSACTION_OPTIONS);
+  }
+
+  async cambiarPassword(
+    payload: JwtPayload,
+    dto: CambiarPasswordDto,
+  ): Promise<{ success: boolean; message: string }> {
+    if (payload.tipo !== 'funcionario') {
+      throw new BadRequestException(
+        'El cambio de contraseña solo aplica a funcionarios y administradores SENA.',
+      );
+    }
+
+    const usuario = await this.prisma.usuario.findFirst({
+      where: { id: payload.sub, deletedAt: null },
+    });
+
+    if (!usuario || !usuario.activo) {
+      throw new UnauthorizedException(
+        'La cuenta no existe, está inactiva o fue eliminada.',
+      );
+    }
+
+    const passwordValida = await this.verificarPasswordFuncionario(
+      dto.passwordActual,
+      usuario.password,
+    );
+
+    if (!passwordValida) {
+      throw new UnauthorizedException('La contraseña actual no es correcta.');
+    }
+
+    if (dto.passwordActual === dto.passwordNueva) {
+      throw new BadRequestException(
+        'La nueva contraseña debe ser diferente a la contraseña actual.',
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(dto.passwordNueva, 10);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.usuario.update({
+        where: { id: usuario.id },
+        data: {
+          password: passwordHash,
+          debeRestablecerPassword: false,
+        },
+      });
+
+      await this.auditoria.registrar(tx, {
+        entidad: ENTIDADES_AUDITORIA.USUARIO,
+        entidadId: usuario.id,
+        accion: ACCIONES_AUDITORIA.ACTUALIZAR,
+        datosAnteriores: {
+          id: usuario.id,
+          password: usuario.password,
+          debeRestablecerPassword: usuario.debeRestablecerPassword,
+        },
+        datosNuevos: {
+          id: usuario.id,
+          password: passwordHash,
+          debeRestablecerPassword: false,
+        },
+        camposModificados: ['password', 'debeRestablecerPassword'],
+      });
+    }, PRISMA_TRANSACTION_OPTIONS);
+
+    return {
+      success: true,
+      message: 'Contraseña actualizada correctamente.',
     };
   }
 
@@ -204,42 +359,16 @@ export class AuthService {
   }
 
   private async buscarUsuarioFuncionario(cleanId: string) {
-    if (
-      cleanId === 'admin' ||
-      cleanId === '1098765432' ||
-      cleanId === 'admin@sena.edu.co' ||
-      cleanId === 'carestrepo@sena.edu.co'
-    ) {
-      const adminUser = await this.prisma.usuario.findFirst({
-        where: {
-          OR: [
-            { rol: 'admin' },
-            { correo: { in: ['admin@sena.edu.co', 'admin.demo@ejemplo.com', 'carestrepo@sena.edu.co'] } },
-            { correo: { contains: 'admin', mode: 'insensitive' } },
-            { nombre: { contains: 'admin', mode: 'insensitive' } },
-          ],
-        },
-      });
-      if (adminUser) return adminUser;
-    }
-
-    if (cleanId === 'lider' || cleanId === 'lider_bienestar') {
-      const liderUser = await this.prisma.usuario.findFirst({
-        where: {
-          OR: [
-            { rol: 'lider_bienestar' },
-            { correo: 'lider.demo@ejemplo.com' },
-          ],
-        },
-      });
-      if (liderUser) return liderUser;
-    }
+    const esUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      cleanId,
+    );
 
     return this.prisma.usuario.findFirst({
       where: {
+        deletedAt: null,
         OR: [
-          { correo: cleanId },
-          { id: cleanId.includes('-') ? cleanId : undefined },
+          { correo: { equals: cleanId, mode: 'insensitive' } },
+          ...(esUuid ? [{ id: cleanId }] : []),
         ],
       },
     });
@@ -248,6 +377,7 @@ export class AuthService {
   private async buscarAprendiz(identificador: string) {
     return this.prisma.aprendiz.findFirst({
       where: {
+        deletedAt: null,
         OR: [
           { numeroDocumento: identificador },
           { usuario: identificador },
@@ -272,27 +402,15 @@ export class AuthService {
   private async verificarPasswordFuncionario(
     passwordIngresada: string,
     hashGuardado: string,
-    cleanId: string,
   ): Promise<boolean> {
-    if (
-      (cleanId === 'admin' ||
-        cleanId === '1098765432' ||
-        cleanId === 'lider' ||
-        cleanId === 'lider_bienestar') &&
-      (passwordIngresada === '12345' ||
-        passwordIngresada === 'admin123' ||
-        passwordIngresada === 'demo-no-produccion')
-    ) {
-      return true;
+    if (!hashGuardado.startsWith('$2a$') && !hashGuardado.startsWith('$2b$')) {
+      return false;
     }
 
     try {
-      if (hashGuardado.startsWith('$2b$') || hashGuardado.startsWith('$2a$')) {
-        return await bcrypt.compare(passwordIngresada, hashGuardado);
-      }
-      return passwordIngresada === hashGuardado;
+      return await bcrypt.compare(passwordIngresada, hashGuardado);
     } catch {
-      return passwordIngresada === hashGuardado;
+      return false;
     }
   }
 
@@ -300,12 +418,13 @@ export class AuthService {
     passwordIngresada: string,
     numeroDocumentoAprendiz: string,
     nombreCompletoAprendiz: string = '',
-    cleanId: string,
   ): boolean {
     const pass = passwordIngresada.trim();
     const doc = (numeroDocumentoAprendiz || '').trim();
     const primerNombre = (nombreCompletoAprendiz || '').trim().split(/\s+/)[0] || '';
     const ultimos4 = doc.slice(-4);
+
+    if (!pass || !doc) return false;
 
     // 1. En base al número de documento
     if (pass === doc) return true;
@@ -315,21 +434,6 @@ export class AuthService {
     if (primerNombre && pass.toLowerCase() === primerNombre.toLowerCase()) return true;
     if (primerNombre && pass.toLowerCase() === `${primerNombre}${doc}`.toLowerCase()) return true;
     if (primerNombre && pass.toLowerCase() === `${primerNombre}${ultimos4}`.toLowerCase()) return true;
-
-    // 3. Claves institucionales y de respaldo
-    if (
-      pass === '123456' ||
-      pass === '12345' ||
-      pass.toLowerCase() === 'sena2026' ||
-      pass.toLowerCase() === 'aprendiz' ||
-      pass.toLowerCase() === 'aprendiz123'
-    ) {
-      return true;
-    }
-
-    if (cleanId === 'aprendiz' && pass === '123456') {
-      return true;
-    }
 
     return false;
   }
@@ -356,8 +460,10 @@ export class AuthService {
         correo: usuario.correo,
         rol: usuario.rol,
         tipo: 'funcionario',
+        telefono: usuario.telefono ?? null,
         tipoDocumento: 'CC',
         centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+        debeRestablecerPassword: usuario.debeRestablecerPassword,
       },
     };
   }
@@ -398,6 +504,7 @@ export class AuthService {
         tipo: 'aprendiz',
         tipoDocumento: codigoTipoDoc,
         numeroDocumento: aprendiz.numeroDocumento,
+        telefono: aprendiz.telefono,
         ficha: fichaNumero,
         programa: programaNombre,
         centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
@@ -405,61 +512,4 @@ export class AuthService {
     };
   }
 
-  private generarRespuestaDemoAdmin(): AuthResponseDto {
-    const payload: JwtPayload = {
-      sub: 'usr-admin-demo-01',
-      nombre: 'Carlos Alberto Restrepo',
-      correo: 'carestrepo@sena.edu.co',
-      rol: 'admin',
-      tipo: 'funcionario',
-      tipoDocumento: 'CC',
-    };
-
-    const expiresIn = this.configService.get<string>('JWT_EXPIRES_IN', '8h');
-    return {
-      accessToken: this.jwtService.sign(payload),
-      expiresIn,
-      user: {
-        id: 'usr-admin-demo-01',
-        nombre: 'Carlos Alberto Restrepo',
-        correo: 'carestrepo@sena.edu.co',
-        rol: 'admin',
-        tipo: 'funcionario',
-        tipoDocumento: 'CC',
-        centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
-      },
-    };
-  }
-
-  private generarRespuestaDemoAprendiz(): AuthResponseDto {
-    const payload: JwtPayload = {
-      sub: 'usr-aprendiz-demo-01',
-      nombre: 'Valentina Gómez Mejía',
-      correo: 'vgomezm@sena.edu.co',
-      rol: 'aprendiz',
-      tipo: 'aprendiz',
-      tipoDocumento: 'TI',
-      numeroDocumento: '109989001',
-      ficha: '2670142',
-      programa: 'ADSO - Análisis y Desarrollo de Software',
-    };
-
-    const expiresIn = this.configService.get<string>('JWT_EXPIRES_IN', '8h');
-    return {
-      accessToken: this.jwtService.sign(payload),
-      expiresIn,
-      user: {
-        id: 'usr-aprendiz-demo-01',
-        nombre: 'Valentina Gómez Mejía',
-        correo: 'vgomezm@sena.edu.co',
-        rol: 'aprendiz',
-        tipo: 'aprendiz',
-        tipoDocumento: 'TI',
-        numeroDocumento: '109989001',
-        ficha: '2670142',
-        programa: 'ADSO - Análisis y Desarrollo de Software',
-        centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
-      },
-    };
-  }
 }

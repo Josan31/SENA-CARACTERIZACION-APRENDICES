@@ -4,7 +4,7 @@ import { Icon } from "@iconify/react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 
 const NAV_SECTIONS = [
   {
@@ -28,7 +28,6 @@ const NAV_SECTIONS = [
 
 export default function SidebarAprendiz() {
   const pathname = usePathname();
-  const user = useCurrentUser();
 
   function isActive(href: string) {
     if (href === "/aprendiz") return pathname === "/aprendiz";
@@ -157,11 +156,13 @@ export default function SidebarAprendiz() {
             </div>
             <Icon
               icon="lucide:chevron-right"
-              width="14"
-              height="14"
+              width={14}
+              height={14}
               className="text-white/70 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0 ml-1"
             />
           </Link>
+
+          <LogoutButton className="mt-2 flex w-full items-center gap-2.5 rounded-2xl border border-white/20 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-white/80 transition-all hover:border-red-300/50 hover:bg-red-500/15 hover:text-red-100" />
         </div>
       </div>
     </aside>

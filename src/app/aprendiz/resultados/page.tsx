@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import {
   ChevronLeft,
   Sparkles,
@@ -20,6 +21,9 @@ import {
 } from "lucide-react";
 
 export default function AprendizResultadosPage() {
+  const user = useCurrentUser();
+  const nombre = user?.nombre?.trim() || "Aprendiz";
+
   return (
     <main className="min-h-screen w-full bg-[#f1f9fc] px-4 py-6 text-[#173b63] sm:px-6 lg:px-10 font-primary">
       <div className="mx-auto w-full max-w-[1500px] space-y-6">
@@ -40,7 +44,7 @@ export default function AprendizResultadosPage() {
 
             <div className="min-w-0">
               <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#00304d] tracking-tight">
-                Bienvenido(a), Aprendiz SENA
+                Bienvenido(a), {nombre}
               </h1>
               <p className="mt-1 text-sm text-[#6285a5]">
                 Aqui iria la info del aprendiz y su ficha correspondiente

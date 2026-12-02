@@ -17,7 +17,7 @@ import {
 /* ─────────────────────────────────────────────────────────
    1. DATA
    Información de ejemplo utilizada para mostrar los aprendices.
-   Estos datos posteriormente pueden conectarse con la base de datos.
+   Estos datos se pueden guardar en el sistema.
 ───────────────────────────────────────────────────────── */
 
 const STUDENTS = [

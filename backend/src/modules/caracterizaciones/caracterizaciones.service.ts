@@ -6,11 +6,18 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
+import { PRISMA_TRANSACTION_OPTIONS } from '../../database/prisma.constants.js';
+import { GENERIC_ERROR_MESSAGE } from '../../common/constants/error.constant.js';
 import { CatalogoResolverService } from './services/catalogo-resolver.service.js';
 import { CreateCaracterizacionDto } from './dto/create-caracterizacion.dto.js';
 import { CaracterizacionResponseDto } from './dto/caracterizacion-response.dto.js';
 import { ROLES } from '../../common/constants/roles.constant.js';
 import { JwtPayload } from '../../common/strategies/jwt.strategy.js';
+import {
+  ACCIONES_AUDITORIA,
+  ENTIDADES_AUDITORIA,
+} from '../auditoria/auditoria.constants.js';
+import { AuditoriaService } from '../auditoria/auditoria.service.js';
 
 @Injectable()
 export class CaracterizacionesService {
@@ -19,6 +26,7 @@ export class CaracterizacionesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalogoResolver: CatalogoResolverService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   /**
@@ -219,6 +227,9 @@ export class CaracterizacionesService {
       return await this.prisma.$transaction(async (tx) => {
         // 1. Upsert Aprendiz (Datos Básicos)
         const fechaNac = new Date(basica.fechaNac);
+        const aprendizAnterior = await tx.aprendiz.findUnique({
+          where: { numeroDocumento: dto.numero_documento },
+        });
         const aprendiz = await tx.aprendiz.upsert({
           where: { numeroDocumento: dto.numero_documento },
           update: {
@@ -255,6 +266,16 @@ export class CaracterizacionesService {
           },
         });
 
+        await this.auditoria.registrar(tx, {
+          entidad: ENTIDADES_AUDITORIA.APRENDIZ,
+          entidadId: aprendiz.id,
+          accion: aprendizAnterior
+            ? ACCIONES_AUDITORIA.ACTUALIZAR
+            : ACCIONES_AUDITORIA.CREAR,
+          datosAnteriores: aprendizAnterior,
+          datosNuevos: aprendiz,
+        });
+
         // 2. Cálculo de versión: MAX(version) + 1 por aprendiz
         const versionAgg = await tx.caracterizacion.aggregate({
           where: { aprendizId: aprendiz.id },
@@ -284,9 +305,14 @@ export class CaracterizacionesService {
             radicado,
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.CARACTERIZACION,
+          caracterizacion,
+        );
 
         // 5. Localización Geográfica (1:1)
-        await tx.localizacion.create({
+        const localizacion = await tx.localizacion.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -295,9 +321,14 @@ export class CaracterizacionesService {
             estratoId,
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.LOCALIZACION,
+          localizacion,
+        );
 
         // 6. Salud (1:1)
-        await tx.salud.create({
+        const saludCreada = await tx.salud.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -315,9 +346,14 @@ export class CaracterizacionesService {
             requiereMedicamento: toBool(salud.tomaMedicamentos),
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.SALUD,
+          saludCreada,
+        );
 
         // 7. Salud Sexual y Reproductiva (1:1)
-        await tx.saludSexualReproductiva.create({
+        const saludSexualCreada = await tx.saludSexualReproductiva.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -333,9 +369,14 @@ export class CaracterizacionesService {
             metodoAnticonceptivoId,
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.SALUD_SEXUAL_REPRODUCTIVA,
+          saludSexualCreada,
+        );
 
         // 8. Situación Económica (1:1)
-        await tx.situacionEconomica.create({
+        const situacionEconomicaCreada = await tx.situacionEconomica.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -348,9 +389,14 @@ export class CaracterizacionesService {
             grupoEtnicoId,
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.SITUACION_ECONOMICA,
+          situacionEconomicaCreada,
+        );
 
         // 9. Perfil Ocupacional (1:1)
-        await tx.perfilOcupacional.create({
+        const perfilOcupacionalCreado = await tx.perfilOcupacional.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -360,9 +406,14 @@ export class CaracterizacionesService {
             trabajaActualmente: toBool(socioeconomica.trabajaActualmente),
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.PERFIL_OCUPACIONAL,
+          perfilOcupacionalCreado,
+        );
 
         // 10. Covid-19 (1:1)
-        await tx.covid19.create({
+        const covidCreado = await tx.covid19.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -372,10 +423,15 @@ export class CaracterizacionesService {
             esquemaCompleto: toBool(formativo.esquemaCompleto),
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.COVID19,
+          covidCreado,
+        );
 
         // 11. Apoyo del Estado (Multivalor)
         if (apoyoEstadoId) {
-          await tx.apoyoEstado.create({
+          const apoyoCreado = await tx.apoyoEstado.create({
             data: {
               aprendizId: aprendiz.id,
               caracterizacionId: caracterizacion.id,
@@ -385,16 +441,26 @@ export class CaracterizacionesService {
                 : null,
             },
           });
+          await this.auditarCreacion(
+            tx,
+            ENTIDADES_AUDITORIA.APOYO_ESTADO,
+            apoyoCreado,
+          );
         }
 
         // 12. Aceptación de Política (Habeas Data)
-        await tx.aceptacionPolitica.create({
+        const aceptacionCreada = await tx.aceptacionPolitica.create({
           data: {
             aprendizId: aprendiz.id,
             aceptado: true,
             textoVersion: 'v2026-01',
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.ACEPTACION_POLITICA,
+          aceptacionCreada,
+        );
 
         return {
           aprendiz_id: aprendiz.id,
@@ -404,13 +470,13 @@ export class CaracterizacionesService {
           radicado: caracterizacion.radicado,
           fecha: fechaCaract.toISOString().split('T')[0],
         };
-      });
-    } catch (error: any) {
-      this.logger.error(`Error en transacción de caracterización: ${error.message}`, error.stack);
+      }, PRISMA_TRANSACTION_OPTIONS);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      const stack = error instanceof Error ? error.stack : undefined;
+      this.logger.error(`Error en transacción de caracterización: ${message}`, stack);
       if (error instanceof ForbiddenException) throw error;
-      throw new InternalServerErrorException(
-        `Error al guardar la caracterización en base de datos: ${error.message}`,
-      );
+      throw new InternalServerErrorException(GENERIC_ERROR_MESSAGE);
     }
   }
 
@@ -420,6 +486,7 @@ export class CaracterizacionesService {
   async obtenerMiCaracterizacion(user: JwtPayload) {
     const aprendiz = await this.prisma.aprendiz.findFirst({
       where: {
+        deletedAt: null,
         OR: [
           { id: user.sub },
           { numeroDocumento: user.numeroDocumento || '' },
@@ -498,8 +565,8 @@ export class CaracterizacionesService {
    * Obtiene el detalle completo de una caracterización por su ID único (para funcionarios/admin).
    */
   async obtenerPorId(id: string) {
-    const caracterizacion = await this.prisma.caracterizacion.findUnique({
-      where: { id },
+    const caracterizacion = await this.prisma.caracterizacion.findFirst({
+      where: { id, aprendiz: { deletedAt: null } },
       include: {
         aprendiz: {
           include: {
@@ -546,9 +613,22 @@ export class CaracterizacionesService {
     });
 
     if (!caracterizacion) {
-      throw new NotFoundException(`Caracterización con ID '${id}' no encontrada`);
+      throw new NotFoundException('Caracterización no encontrada');
     }
 
     return caracterizacion;
+  }
+
+  private async auditarCreacion(
+    tx: any,
+    entidad: string,
+    registro: { id: string },
+  ): Promise<void> {
+    await this.auditoria.registrar(tx, {
+      entidad,
+      entidadId: registro.id,
+      accion: ACCIONES_AUDITORIA.CREAR,
+      datosNuevos: registro,
+    });
   }
 }

@@ -13,9 +13,7 @@ import { JwtStrategy } from '../../common/strategies/jwt.strategy.js';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret:
-          configService.get<string>('JWT_SECRET') ||
-          'sena_caracterizacion_jwt_secret_dev_key_2026_super_secure',
+        secret: configService.getOrThrow<string>('JWT_SECRET'),
         signOptions: {
           expiresIn: (configService.get<string>('JWT_EXPIRES_IN') || '8h') as any,
         },

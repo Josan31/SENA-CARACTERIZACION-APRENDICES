@@ -454,6 +454,13 @@ async function crearAprendizDemo(
 async function main() {
   console.log('>> Seed SCRUM-52 (datos exclusivamente ficticios)');
 
+  const demoPassword = process.env.SEED_DEMO_PASSWORD;
+  if (!demoPassword) {
+    throw new Error(
+      'Define SEED_DEMO_PASSWORD en backend/.env antes de ejecutar el seed.',
+    );
+  }
+
   const mapa = await asegurarCatalogos();
   console.log(`>> Catálogos listos: ${mapa.size} valores`);
 
@@ -462,14 +469,14 @@ async function main() {
   await prisma.usuario.upsert({
     where: { correo: 'admin@sena.edu.co' },
     update: {
-      password: hashPassword('12345'),
+      password: hashPassword(demoPassword),
       rol: 'admin',
       activo: true,
     },
     create: {
       nombre: 'Carlos Alberto Restrepo (Administrador)',
       correo: 'admin@sena.edu.co',
-      password: hashPassword('12345'),
+      password: hashPassword(demoPassword),
       rol: 'admin',
       activo: true,
     },
@@ -479,14 +486,14 @@ async function main() {
   await prisma.usuario.upsert({
     where: { correo: 'admin.demo@ejemplo.com' },
     update: {
-      password: hashPassword('12345'),
+      password: hashPassword(demoPassword),
       rol: 'admin',
       activo: true,
     },
     create: {
       nombre: 'Admin Demo (ficticio)',
       correo: 'admin.demo@ejemplo.com',
-      password: hashPassword('12345'),
+      password: hashPassword(demoPassword),
       rol: 'admin',
       activo: true,
     },
@@ -496,14 +503,14 @@ async function main() {
   await prisma.usuario.upsert({
     where: { correo: 'lider.demo@ejemplo.com' },
     update: {
-      password: hashPassword('12345'),
+      password: hashPassword(demoPassword),
       rol: 'lider_bienestar',
       activo: true,
     },
     create: {
       nombre: 'Líder Bienestar Demo (ficticio)',
       correo: 'lider.demo@ejemplo.com',
-      password: hashPassword('12345'),
+      password: hashPassword(demoPassword),
       rol: 'lider_bienestar',
       activo: true,
     },

@@ -39,9 +39,9 @@ export class CaracterizacionesController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Guardar caracterización completa (Transacción Atómica)',
+    summary: 'Guardar caracterización completa',
     description:
-      'Registra todas las respuestas de los 4 módulos (básica, salud, socioeconómica, formativa) mapeándolas a sus ~14 tablas satélite en una única transacción de base de datos.',
+      'Registra todas las respuestas de los 4 módulos (básica, salud, socioeconómica, formativa) en un solo paso.',
   })
   @ApiResponse({
     status: 201,
@@ -91,13 +91,13 @@ export class CaracterizacionesController {
     ROLES.COORDINADOR,
   )
   @ApiOperation({
-    summary: 'Consultar caracterización por ID (Solo Funcionarios/Admin)',
+    summary: 'Consultar caracterización (solo personal autorizado)',
     description:
       'Retorna la vista detallada de una caracterización específica incluyendo todas sus relaciones satélites.',
   })
   @ApiParam({
     name: 'id',
-    description: 'UUID de la caracterización',
+    description: 'Código de la caracterización',
   })
   @ApiResponse({
     status: 200,

@@ -14,13 +14,14 @@ export async function POST(req: NextRequest) {
     const [existingAprendicesDocs, existingAprendicesEmails] = await Promise.all([
       documents.length > 0
         ? prisma.aprendiz.findMany({
-            where: { numeroDocumento: { in: documents } },
+            where: { deletedAt: null, numeroDocumento: { in: documents } },
             select: { numeroDocumento: true, nombreCompleto: true },
           })
         : [],
       emails.length > 0
         ? prisma.aprendiz.findMany({
             where: {
+              deletedAt: null,
               OR: [
                 { correoPersonal: { in: emails, mode: "insensitive" } },
                 { correoInstitucional: { in: emails, mode: "insensitive" } },
@@ -46,7 +47,10 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("Error al comprobar duplicados:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Error al verificar duplicados en Supabase" },
+      {
+        success: false,
+        error: "No se pudo verificar la información, intenta de nuevo.",
+      },
       { status: 500 }
     );
   }

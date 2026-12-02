@@ -125,7 +125,7 @@ export default function PanelResultadosCaracterizacion() {
         if (!mapaAprendices[doc]) {
           mapaAprendices[doc] = {
             aprendizDoc: doc,
-            nombre: "Aprendiz SENA",
+            nombre: "",
             programa: "Análisis y Desarrollo de Software (ADSO)",
             ficha: "2670142",
             fechaRadicado: item.fechaActualizacion || new Date().toISOString(),
@@ -145,40 +145,10 @@ export default function PanelResultadosCaracterizacion() {
         }
       }
 
-      // Asegurar al menos el aprendiz de referencia oficial si la lista está vacía
       if (Object.keys(mapaAprendices).length === 0) {
-        mapaAprendices["1061789456"] = {
-          aprendizDoc: "1061789456",
-          nombre: "Valentina Gómez Mejía",
-          programa: "Análisis y Desarrollo de Software",
-          ficha: "2670142",
-          fechaRadicado: new Date().toISOString(),
-          modulos: {
-            basica: {
-              estrato: "Estrato 2",
-              municipio: "Popayán, Cauca",
-            },
-            salud: {
-              tieneDiscapacidad: "No",
-              enfermedadCronica: "No",
-              regimenSalud: "Subsidiado",
-            },
-            socioeconomica: {
-              rangoIngresosMensuales: "Entre 1 y 2 SMMLV",
-              trabajaActualmente: "No",
-              personasACargo: "0",
-              totalPersonasHogar: "3",
-              jefaturaHogar: "Madre",
-              apoyosEstatales: "Subsidio de Transporte SENA",
-            },
-            formativo: {
-              vacunado: "Sí",
-              dosis: "3",
-              esquemaCompleto: "Sí",
-              manejoHerramientasDigitales: "Intermedio",
-            },
-          },
-        };
+        setAprendices([]);
+        setSelectedDoc("");
+        return;
       }
 
       const lista = Object.values(mapaAprendices);

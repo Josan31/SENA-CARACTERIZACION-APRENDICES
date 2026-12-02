@@ -41,7 +41,7 @@ Documentación Swagger: http://localhost:4000/api/docs
 npm run db:status     # verificar conexión y estado de migraciones
 npm run db:migrate    # aplicar/crear migraciones (prisma migrate dev)
 npm run db:generate   # regenerar Prisma Client tras cambiar el schema
-npm run db:studio     # abrir Prisma Studio (interfaz visual)
+     # abrir Prisma Studio (interfaz visual)
 ```
 
 ### Validar la conexión

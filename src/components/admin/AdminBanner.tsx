@@ -15,7 +15,13 @@ export function AdminBanner() {
         {/* Contenedor del megáfono con ancho fijo para no empujar el texto */}
         <div className="relative shrink-0 self-stretch" style={{ width: "88px" }}>
           <div className="absolute -top-2 -left-1 w-24 h-24 drop-shadow-lg pointer-events-none">
-            <Image src="/admin-images/left-megaphone.png" alt="Megáfono" fill className="object-contain" />
+            <Image
+              src="/admin-images/left-megaphone.png"
+              alt="Megáfono"
+              fill
+              sizes="96px"
+              className="object-contain"
+            />
           </div>
         </div>
 
@@ -39,6 +45,7 @@ export function AdminBanner() {
           src="/admin-images/card-bienvenida-ilustracion.png"
           alt="Ilustración de gestión institucional"
           fill
+          sizes="380px"
           className="object-contain object-bottom drop-shadow-lg"
           priority
         />
@@ -46,7 +53,13 @@ export function AdminBanner() {
 
       {/* Textura de ruido sutil sobre el degradado para darle profundidad visual */}
       <div className="absolute inset-0 pointer-events-none z-0 opacity-40 mix-blend-multiply rounded-3xl overflow-hidden" aria-hidden="true">
-        <Image src="/login-images/bg-noise-login.png" alt="" fill className="object-cover" />
+        <Image
+          src="/login-images/bg-noise-login.png"
+          alt=""
+          fill
+          sizes="100vw"
+          className="object-cover"
+        />
       </div>
 
       {/* Orbe blanco difuminado en la esquina superior izquierda como acento decorativo */}

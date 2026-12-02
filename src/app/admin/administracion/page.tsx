@@ -398,7 +398,7 @@ export default function AdministracionPage() {
               Administración de Cuentas SENA
             </h1>
             <p className="mt-0.5 text-sm font-medium text-gray-500">
-              Gestión centralizada de personal y cuentas institucionales en PostgreSQL.
+              Gestión centralizada de personal y cuentas institucionales.
             </p>
           </div>
         </div>
@@ -409,7 +409,7 @@ export default function AdministracionPage() {
             className="inline-flex items-center gap-2 rounded-2xl bg-sena-green hover:bg-sena-green-dark text-white px-4 py-2.5 text-sm font-bold shadow-md hover:scale-105 active:scale-95 transition-all self-start sm:self-auto"
           >
             <Users size={16} />
-            <span>Carga de Aprendices (Supabase)</span>
+            <span>Carga de aprendices</span>
           </Link>
 
           <button
@@ -461,7 +461,7 @@ export default function AdministracionPage() {
               <div className="flex flex-col items-center justify-center gap-3 py-16 text-center bg-white rounded-2xl border border-gray-100">
                 <Loader2 size={32} className="animate-spin text-sena-green" />
                 <p className="text-sm font-semibold text-gray-500">
-                  Cargando cuentas de la base de datos...
+                  Cargando cuentas...
                 </p>
               </div>
             ) : filtered.length > 0 ? (

@@ -30,11 +30,11 @@ export interface FormularioComprobanteRadicadoProps {
 
 export default function FormularioComprobanteRadicado({
   radicado = "RAD-SENA-2026-789412",
-  nombreAprendiz = "Valentina Gómez Mejía",
+  nombreAprendiz = "",
   documento = "C.C. 1061789456",
   programa = "Tecnólogo en Programación de Software",
   ficha = "234567",
-  centro = "Centro de Teleinformática y Producción Industrial - Regional Cauca",
+  centro = "",
   fechaRadicado = "14 de Octubre de 2026, 18:30:15",
   vigenciaHasta = "14 de Abril de 2027 (6 meses)",
 }: FormularioComprobanteRadicadoProps) {
@@ -234,7 +234,7 @@ export default function FormularioComprobanteRadicado({
         {/* Footer de Seguridad */}
         <div className="pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] font-semibold text-[#0077b6]">
           <Lock size={14} />
-          <span>Firma digital y sellado criptográfico SENA aplicado. Folio verificado en base de datos.</span>
+          <span>Firma digital y sellado criptográfico SENA aplicado. Folio verificado.</span>
         </div>
       </main>
     </div>

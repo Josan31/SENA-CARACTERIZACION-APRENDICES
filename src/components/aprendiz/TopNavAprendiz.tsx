@@ -3,11 +3,11 @@
 import {
   Bell,
   ChevronDown,
-  LogOut,
   Settings,
   User,
   UserCircle,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import {
   DropdownMenu,
@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/tooltip";
 
 import { useCurrentUser, getInitials } from "@/hooks/useCurrentUser";
+import { LogoutButton } from "@/components/auth/LogoutButton";
+import { rolLabel } from "@/lib/roles";
 
 /* ─────────────────────────────────────────────────────────
    Gradient initials avatar
@@ -54,19 +56,12 @@ function InitialsAvatar({
    Main Component
 ───────────────────────────────────────────────────────── */
 export default function TopNavAprendiz() {
+  const router = useRouter();
   const user = useCurrentUser();
 
-  const nombre  = user?.nombre ?? "Aprendiz SENA";
+  const nombre  = user?.nombre?.trim() || "—";
   const correo  = user?.correo ?? "—";
   const initials = getInitials(nombre);
-
-  function handleLogout() {
-    if (typeof window !== "undefined") {
-      try { localStorage.removeItem("sena_user"); } catch { /* ignore */ }
-      window.location.href = "/login";
-    }
-  }
-
   return (
     <header className="sticky top-0 z-20 w-full border-b border-gray-100 bg-white/95 px-8 backdrop-blur-md shadow-sm font-primary">
       <div className="flex h-[72px] items-center justify-between gap-6">
@@ -128,7 +123,7 @@ export default function TopNavAprendiz() {
                   {nombre}
                 </p>
                 <p className="text-[10px] font-medium text-gray-500 uppercase tracking-wide">
-                  Aprendiz
+                  {rolLabel(user?.rol ?? "aprendiz")}
                 </p>
               </div>
               <ChevronDown
@@ -153,7 +148,7 @@ export default function TopNavAprendiz() {
 
               <DropdownMenuGroup>
                 <DropdownMenuItem
-                  onClick={() => { window.location.href = "/aprendiz/perfil"; }}
+                  onClick={() => router.push("/aprendiz/perfil")}
                   className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-sena-navy cursor-pointer transition-colors"
                 >
                   <User size={16} className="text-sena-green" />
@@ -161,7 +156,7 @@ export default function TopNavAprendiz() {
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  onClick={() => { window.location.href = "/aprendiz/perfil"; }}
+                  onClick={() => router.push("/aprendiz/perfil")}
                   className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-sena-navy cursor-pointer transition-colors"
                 >
                   <UserCircle size={16} className="text-gray-400" />
@@ -172,11 +167,10 @@ export default function TopNavAprendiz() {
               <DropdownMenuSeparator className="bg-gray-100 my-1" />
 
               <DropdownMenuItem
-                onClick={handleLogout}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 cursor-pointer transition-colors"
+                className="rounded-xl p-0"
+                onSelect={(event) => event.preventDefault()}
               >
-                <LogOut size={16} />
-                <span>Cerrar Sesión</span>
+                <LogoutButton className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 transition-colors hover:bg-red-50" />
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

@@ -56,12 +56,12 @@ export default function DescargarResultadosPage() {
   const respFormativo = getRespuestasModulo("formativo");
 
   const datosAprendiz = {
-    nombre: respBasica?.nombre || user?.nombre || "Valentina Gómez Mejía",
+    nombre: respBasica?.nombre || user?.nombre || "",
     documento: respBasica?.numDoc || user?.numeroDocumento || "1061789456",
     tipoDoc: respBasica?.tipoDoc?.split(" - ")[0] || user?.tipoDocumento || "C.C.",
     programa: user?.programa || "Tecnólogo en Análisis y Desarrollo de Software (ADSO)",
     ficha: user?.ficha || "2670142",
-    centro: user?.centro || "Centro de Teleinformática y Producción Industrial - Regional Cauca",
+    centro: user?.centro || "",
     radicado: "RAD-SENA-2026-789412",
     fechaRadicado: new Date().toLocaleDateString("es-CO", {
       year: "numeric",

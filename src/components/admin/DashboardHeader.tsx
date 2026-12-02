@@ -4,7 +4,6 @@
 import {
   ChevronDown,
   GraduationCap,
-  LogOut,
   Mail,
   MapPin,
   Phone,
@@ -41,18 +40,10 @@ import { Separator } from "@/components/ui/separator";
 import { useState } from "react";
 // useCurrentUser lee la sesión activa. getInitials extrae las iniciales del nombre.
 import { useCurrentUser, getInitials } from "@/hooks/useCurrentUser";
-import { clearSession } from "@/lib/auth";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 import { CalendarDays } from "lucide-react";
 
-// Convierte el rol interno a su etiqueta legible en español
-function formatRole(rol: string): string {
-  const map: Record<string, string> = {
-    admin: "Administrador",
-    lider_bienestar: "Líder de Bienestar",
-    aprendiz: "Aprendiz",
-  };
-  return map[rol] ?? rol;
-}
+import { rolLabel } from "@/lib/roles";
 
 // Fila de dato individual usada dentro del modal de perfil
 function ProfileRow({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) {
@@ -108,8 +99,8 @@ function ProfileModal({ nombre, correo, rol, centro, initials }: {
         <ProfileRow icon={Phone} label="Teléfono" value="+57 (602) 824 7654" />
         <ProfileRow icon={MapPin} label="Sede" value="Popayán, Cauca - Colombia" />
         <ProfileRow icon={GraduationCap} label="Dependencia" value="Bienestar al Aprendiz" />
-        <ProfileRow icon={UserCircle} label="Cargo" value="Coordinador de Bienestar" />
-        <ProfileRow icon={Settings} label="Centro" value={centro || "Centro de Teleinformática y Producción Industrial"} />
+        <ProfileRow icon={UserCircle} label="Cargo" value={rol} />
+        <ProfileRow icon={Settings} label="Centro" value={centro || "—"} />
       </div>
 
       <Separator className="bg-gray-100" />
@@ -148,10 +139,10 @@ export default function DashboardHeader() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   const user = useCurrentUser();
-  const nombre   = user?.nombre  ?? "Usuario SENA";
+  const nombre   = user?.nombre?.trim() || "—";
   const correo   = user?.correo  ?? "—";
   const centro   = user?.centro  ?? "";
-  const rol      = user ? formatRole(user.rol) : "Administrador";
+  const rol      = rolLabel(user?.rol);
   const initials = getInitials(nombre);
 
   return (
@@ -218,11 +209,10 @@ export default function DashboardHeader() {
 
                 <DropdownMenuItem
                   id="menu-cerrar-sesion"
-                  onClick={() => { if (typeof window !== "undefined") { clearSession(); window.location.href = "/login"; } }}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 cursor-pointer transition-colors"
+                  className="rounded-xl p-0"
+                  onSelect={(event) => event.preventDefault()}
                 >
-                  <LogOut size={16} />
-                  <span>Cerrar Sesión</span>
+                  <LogoutButton className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 transition-colors hover:bg-red-50" />
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

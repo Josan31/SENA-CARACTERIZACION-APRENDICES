@@ -1,4 +1,4 @@
-import { NestFactory } from '@nestjs/core';
+import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
@@ -26,7 +26,7 @@ async function bootstrap() {
   app.useGlobalFilters(new HttpExceptionFilter());
 
   // Interceptor global para respuestas homogéneas
-  app.useGlobalInterceptors(new TransformInterceptor());
+  app.useGlobalInterceptors(new TransformInterceptor(app.get(Reflector)));
 
   // Tubería global de validación de datos
   app.useGlobalPipes(
@@ -42,9 +42,9 @@ async function bootstrap() {
 
   // Configuración de OpenAPI / Swagger
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('SENA - API de Caracterización de Aprendices')
+    .setTitle('SENA - Caracterización de Aprendices')
     .setDescription(
-      'Documentación de servicios RESTful para el Portal de Caracterización, Bienestar al Aprendiz y Dirección Regional.',
+      'Información de servicios para el Portal de Caracterización, Bienestar al Aprendiz y Dirección Regional.',
     )
     .setVersion('1.0')
     .addBearerAuth()

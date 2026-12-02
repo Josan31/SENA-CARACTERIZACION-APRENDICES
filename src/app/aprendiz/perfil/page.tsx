@@ -29,6 +29,9 @@ import {
 import { MiCaracterizacionResponse } from "@/lib/caracterizacion";
 import { getCaracterizacionCachedSync, fetchCaracterizacionSWR } from "@/lib/cacheCaracterizacion";
 import { getUser } from "@/lib/auth";
+import { LogoutButton } from "@/components/auth/LogoutButton";
+import { ProfileEditor } from "@/components/auth/ProfileEditor";
+import { invalidarCacheCaracterizacion } from "@/lib/cacheCaracterizacion";
 
 type InfoRowProps = {
   icon: React.ReactNode;
@@ -66,15 +69,16 @@ function SectionHeader({ icon, title }: SectionHeaderProps) {
   );
 }
 
-function EditLabel() {
+function EditLabel({ onClick }: { onClick: () => void }) {
   return (
-    <Link
-      href="/aprendiz/formularios"
+    <button
+      type="button"
+      onClick={onClick}
       className="inline-flex items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b] hover:bg-emerald-50 transition-all"
     >
       <Pencil size={12} />
-      Actualizar
-    </Link>
+      Editar
+    </button>
   );
 }
 
@@ -95,15 +99,25 @@ export default function PerfilAprendizPage() {
   const [activeTab, setActiveTab] = useState("personal");
   const [data, setData] = useState<MiCaracterizacionResponse | null>(() => getCaracterizacionCachedSync());
   const [loading, setLoading] = useState(() => !getCaracterizacionCachedSync());
+  const [editando, setEditando] = useState(false);
 
   useEffect(() => {
+    let activo = true;
+    setLoading(true);
     fetchCaracterizacionSWR((fresh) => {
-      setData(fresh);
-      setLoading(false);
+      if (activo) setData(fresh);
     }).then((res) => {
+      if (!activo) return;
       if (res) setData(res);
-      setLoading(false);
+    }).catch(() => {
+      if (!activo) return;
+    }).finally(() => {
+      if (activo) setLoading(false);
     });
+
+    return () => {
+      activo = false;
+    };
   }, []);
 
   const user = getUser();
@@ -114,20 +128,23 @@ export default function PerfilAprendizPage() {
   const covid = caracterizacion?.covids19?.[0];
   const socio = caracterizacion?.situaciones?.[0];
   const perfil = caracterizacion?.perfiles?.[0];
+  const telefonoAprendiz = aprendiz?.telefono || user?.telefono || "";
+  const contactoNombre = aprendiz?.contactoEmergenciaNombre || user?.contactoEmergenciaNombre || "";
+  const contactoTelefono = aprendiz?.contactoEmergenciaTelefono || user?.contactoEmergenciaTelefono || "";
 
-  const nombreMostrado = aprendiz?.nombreCompleto || user?.nombre || "Aprendiz SENA";
-  const docTipo = aprendiz?.tipoDocumento?.valor || user?.tipoDocumento || "CC";
-  const docNum = aprendiz?.numeroDocumento || user?.numeroDocumento || "—";
+  const nombreMostrado = aprendiz?.nombreCompleto || user?.nombre || "No registrado";
+  const docTipo = aprendiz?.tipoDocumento?.valor || user?.tipoDocumento || "No registrado";
+  const docNum = aprendiz?.numeroDocumento || user?.numeroDocumento || "No registrado";
   const fechaNac = aprendiz?.fechaNacimiento
     ? new Date(aprendiz.fechaNacimiento).toLocaleDateString("es-CO", {
         year: "numeric",
         month: "long",
         day: "numeric",
       })
-    : "—";
+    : "No registrado";
 
   // Calcular edad
-  let edadTexto = "—";
+  let edadTexto = "No registrado";
   if (aprendiz?.fechaNacimiento) {
     const diff = Date.now() - new Date(aprendiz.fechaNacimiento).getTime();
     const ageDate = new Date(diff);
@@ -153,9 +170,12 @@ export default function PerfilAprendizPage() {
             Volver al inicio
           </Link>
 
-          <span className="inline-flex items-center rounded-full border border-[#dcefe7] bg-[#edf9f3] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#087d4b]">
-            Perfil del aprendiz
-          </span>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <span className="inline-flex items-center rounded-full border border-[#dcefe7] bg-[#edf9f3] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#087d4b]">
+              Perfil del aprendiz
+            </span>
+            <LogoutButton className="inline-flex items-center gap-2 rounded-full border border-[#dcefe7] bg-white px-3.5 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-50" />
+          </div>
         </div>
 
         <div className="overflow-hidden rounded-[28px] border border-[#dcefe7] bg-white shadow-[0_12px_30px_rgba(12,73,59,0.08)]">
@@ -180,11 +200,11 @@ export default function PerfilAprendizPage() {
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#4a7f6d]">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dcefe7] bg-white px-3 py-1 shadow-xs">
                       <GraduationCap size={13} />
-                      {user?.programa || "Análisis y Desarrollo de Software"}
+                      {user?.programa || "No registrado"}
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dcefe7] bg-white px-3 py-1 shadow-xs">
                       <BookOpen size={13} />
-                      Ficha {user?.ficha || "2670142"}
+                      Ficha {user?.ficha || "No registrado"}
                     </span>
                   </div>
                 </div>
@@ -201,6 +221,22 @@ export default function PerfilAprendizPage() {
           </header>
 
           <div className="px-4 py-6 sm:px-8">
+            {editando && (
+              <div className="mb-6">
+                <ProfileEditor
+                  tipo="aprendiz"
+                  nombreInicial={nombreMostrado === "No registrado" ? "" : nombreMostrado}
+                  telefonoInicial={telefonoAprendiz}
+                  contactoNombreInicial={contactoNombre}
+                  contactoTelefonoInicial={contactoTelefono}
+                  onSaved={() => {
+                    invalidarCacheCaracterizacion();
+                    setEditando(false);
+                    window.location.reload();
+                  }}
+                />
+              </div>
+            )}
             <div className="mb-5">
               <div className="flex items-center gap-3 rounded-2xl border border-[#d8f1e9] bg-gradient-to-r from-[#e8f8f3] to-[#f1fbf8] p-4">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#087d4b] shadow-sm">
@@ -252,7 +288,7 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<UserRound size={16} />} title="Información de Identidad" />
-                        <EditLabel />
+                        <EditLabel onClick={() => setEditando(true)} />
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
                         <InfoRow icon={<FileText size={15} />} label="Tipo de documento" value={docTipo} />
@@ -270,12 +306,12 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<Phone size={16} />} title="Información de Contacto" />
-                        <EditLabel />
+                        <EditLabel onClick={() => setEditando(true)} />
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
                         <InfoRow icon={<Mail size={15} />} label="Correo personal" value={aprendiz?.correoPersonal || user?.correo || "—"} />
                         <InfoRow icon={<Mail size={15} />} label="Correo institucional" value={aprendiz?.correoInstitucional || "—"} />
-                        <InfoRow icon={<Phone size={15} />} label="Teléfono de contacto" value={aprendiz?.telefono || "—"} />
+                        <InfoRow icon={<Phone size={15} />} label="Teléfono de contacto" value={telefonoAprendiz || "No registrado"} />
                         <InfoRow icon={<MapPin size={15} />} label="Dirección de residencia" value={localizacion?.direccion || "—"} />
                         <InfoRow icon={<MapPin size={15} />} label="Ciudad / Municipio" value={localizacion?.ciudad?.valor || "—"} />
                         <InfoRow icon={<MapPin size={15} />} label="Estrato socioeconómico" value={localizacion?.estrato?.valor || "—"} />
@@ -287,11 +323,11 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<GraduationCap size={16} />} title="Matrícula y Trayectoria" />
-                        <EditLabel />
+                        <EditLabel onClick={() => setEditando(true)} />
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
-                        <InfoRow icon={<BookOpen size={15} />} label="Programa SENA" value={user?.programa || "Análisis y Desarrollo de Software"} />
-                        <InfoRow icon={<FileText size={15} />} label="Ficha de matrícula" value={user?.ficha || "2670142"} />
+                        <InfoRow icon={<BookOpen size={15} />} label="Programa SENA" value={user?.programa || "No registrado"} />
+                        <InfoRow icon={<FileText size={15} />} label="Ficha de matrícula" value={user?.ficha || "No registrado"} />
                         <InfoRow icon={<Award size={15} />} label="Nivel formación previo" value={perfil?.nivelFormacionPrevio?.valor || "—"} />
                         <InfoRow icon={<BriefcaseBusiness size={15} />} label="Formación previa SENA" value={perfil?.formacionPreviaSena ? "Sí" : "No"} />
                         <InfoRow icon={<Star size={15} />} label="Motivación de ingreso" value={perfil?.motivacion?.valor || "—"} />
@@ -303,7 +339,7 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<Activity size={16} />} title="Afiliación y Sisbén" />
-                        <EditLabel />
+                        <EditLabel onClick={() => setEditando(true)} />
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
                         <InfoRow icon={<Activity size={15} />} label="EPS Afiliada" value={salud?.eps?.valor || "—"} />
@@ -322,11 +358,11 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<UsersRound size={16} />} title="Contacto de Emergencia" />
-                        <EditLabel />
+                        <EditLabel onClick={() => setEditando(true)} />
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
-                        <InfoRow icon={<UserRound size={15} />} label="Nombre de acudiente" value={aprendiz?.contactoEmergenciaNombre || "—"} />
-                        <InfoRow icon={<Phone size={15} />} label="Teléfono acudiente" value={aprendiz?.contactoEmergenciaTelefono || "—"} />
+                        <InfoRow icon={<UserRound size={15} />} label="Nombre de acudiente" value={contactoNombre || "No registrado"} />
+                        <InfoRow icon={<Phone size={15} />} label="Teléfono acudiente" value={contactoTelefono || "No registrado"} />
                         <InfoRow icon={<Heart size={15} />} label="Parentesco" value={aprendiz?.contactoEmergenciaParentesco?.valor || "—"} />
                       </div>
                     </section>
@@ -336,7 +372,7 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<BriefcaseBusiness size={16} />} title="Contexto Socioeconómico" />
-                        <EditLabel />
+                        <EditLabel onClick={() => setEditando(true)} />
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
                         <InfoRow icon={<BriefcaseBusiness size={15} />} label="Sustento del hogar" value={socio?.sustentoPrincipal?.valor || "—"} />
@@ -352,7 +388,7 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<BriefcaseBusiness size={16} />} title="Perfil Laboral Actual" />
-                        <EditLabel />
+                        <EditLabel onClick={() => setEditando(true)} />
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
                         <InfoRow icon={<BriefcaseBusiness size={15} />} label="¿Trabaja actualmente?" value={perfil?.trabajaActualmente ? "Sí" : "No"} />
@@ -366,7 +402,7 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<ShieldCheck size={16} />} title="Vacunación COVID-19" />
-                        <EditLabel />
+                        <EditLabel onClick={() => setEditando(true)} />
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
                         <InfoRow icon={<ShieldCheck size={15} />} label="¿Vacunado?" value={covid?.vacunado ? "Sí" : "No"} />

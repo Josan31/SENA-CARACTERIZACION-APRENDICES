@@ -204,7 +204,7 @@ export default function ResultadosPage() {
               {loading ? (
                 <div className="flex flex-col items-center justify-center p-12 bg-white rounded-2xl border border-slate-200/80">
                   <div className="h-8 w-8 animate-spin rounded-full border-2 border-sena-green border-t-transparent mb-3" />
-                  <p className="text-xs font-bold text-slate-600">Cargando aprendices de Supabase...</p>
+                  <p className="text-xs font-bold text-slate-600">Cargando aprendices...</p>
                 </div>
               ) : filteredAprendices.length > 0 ? (
                 filteredAprendices.map((ap) => {
@@ -329,7 +329,7 @@ export default function ResultadosPage() {
               <div className="flex items-start gap-2 rounded-xl bg-sena-light p-3">
                 <Info size={14} className="mt-0.5 shrink-0 text-sena-navy/60" strokeWidth={2} />
                 <p className="text-xs font-medium text-sena-navy/70 leading-relaxed">
-                  Sincronizado en tiempo real con Supabase PostgreSQL.
+                  Se guarda automáticamente en el sistema.
                 </p>
               </div>
 

@@ -6,9 +6,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { LogoutButton } from "@/components/auth/LogoutButton";
+import { canAccessHistorial } from "@/lib/historialPermisos";
 
-// Estructura de secciones y enlaces de la barra lateral
-const NAV_SECTIONS = [
+type NavItem = {
+  href: string;
+  label: string;
+  icon: string;
+};
+
+type NavSection = {
+  heading: string;
+  items: NavItem[];
+};
+
+const NAV_SECTIONS: NavSection[] = [
   {
     heading: "Menú principal",
     items: [{ href: "/admin", label: "Inicio", icon: "lucide:home" }],
@@ -27,7 +39,17 @@ const NAV_SECTIONS = [
       { href: "/admin/administracion", label: "Administración", icon: "lucide:settings" },
     ],
   },
-] as const;
+  {
+    heading: "Auditoría",
+    items: [
+      {
+        href: "/admin/historial",
+        label: "Historial de cambios",
+        icon: "lucide:history",
+      },
+    ],
+  },
+];
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -61,41 +83,52 @@ export default function Sidebar() {
 
         {/* Menú de navegación agrupado por secciones */}
         <nav className="pt-3 pb-1 px-3.5 space-y-4" aria-label="Menú del Administrador">
-          {NAV_SECTIONS.map((section) => (
-            <div key={section.heading}>
-              <p className="mb-1.5 px-3.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-white/45 select-none">
-                {section.heading}
-              </p>
-              <div className="space-y-1">
-                {section.items.map((item) => {
-                  const active = isActive(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`group relative flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm transition-all duration-200 ${
-                        active
-                          ? "bg-[#cdf1d9] text-emerald-950 font-bold shadow-sm"
-                          : "text-white/90 font-medium hover:bg-white/10 hover:text-white"
-                      }`}
-                    >
-                      {/* Indicador lateral del ítem activo */}
-                      {active && (
-                        <span className="absolute left-0 top-1/2 -translate-y-1/2 h-7 w-1.5 rounded-r-full bg-[#095f35]" />
-                      )}
-                      <Icon
-                        icon={item.icon}
-                        width="18"
-                        height="18"
-                        className={active ? "text-[#095f35] shrink-0" : "text-white/80 group-hover:text-white transition-colors shrink-0"}
-                      />
-                      <span className="whitespace-nowrap tracking-wide overflow-hidden">{item.label}</span>
-                    </Link>
-                  );
-                })}
+          {NAV_SECTIONS.map((section) => {
+            const items = section.items.filter((item) => {
+              if (item.href === "/admin/historial") {
+                return canAccessHistorial(user?.rol);
+              }
+              return true;
+            });
+
+            if (items.length === 0) return null;
+
+            return (
+              <div key={section.heading}>
+                <p className="mb-1.5 px-3.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-white/45 select-none">
+                  {section.heading}
+                </p>
+                <div className="space-y-1">
+                  {items.map((item) => {
+                    const active = isActive(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`group relative flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm transition-all duration-200 ${
+                          active
+                            ? "bg-[#cdf1d9] text-emerald-950 font-bold shadow-sm"
+                            : "text-white/90 font-medium hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        {/* Indicador lateral del ítem activo */}
+                        {active && (
+                          <span className="absolute left-0 top-1/2 -translate-y-1/2 h-7 w-1.5 rounded-r-full bg-[#095f35]" />
+                        )}
+                        <Icon
+                          icon={item.icon}
+                          width="18"
+                          height="18"
+                          className={active ? "text-[#095f35] shrink-0" : "text-white/80 group-hover:text-white transition-colors shrink-0"}
+                        />
+                        <span className="whitespace-nowrap tracking-wide overflow-hidden">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
       </div>
 
@@ -122,6 +155,8 @@ export default function Sidebar() {
             </div>
             <Icon icon="lucide:chevron-right" width="14" height="14" className="text-white/70 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0 ml-1" />
           </Link>
+
+          <LogoutButton className="mt-2 flex w-full items-center gap-2.5 rounded-2xl border border-white/20 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-white/80 transition-all hover:border-red-300/50 hover:bg-red-500/15 hover:text-red-100" />
         </div>
       </div>
     </aside>

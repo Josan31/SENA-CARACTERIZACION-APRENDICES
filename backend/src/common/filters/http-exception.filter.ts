@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { GENERIC_ERROR_MESSAGE } from '../constants/error.constant.js';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -22,40 +23,68 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
-    let message = 'Error interno del servidor';
-    let errors: any = null;
+    this.logger.error(
+      `Unhandled exception on ${request.method} ${request.url}`,
+      this.detalleCompleto(exception),
+    );
 
-    if (exception instanceof HttpException) {
-      const exceptionResponse = exception.getResponse();
-      if (typeof exceptionResponse === 'string') {
-        message = exceptionResponse;
-      } else if (
-        typeof exceptionResponse === 'object' &&
-        exceptionResponse !== null
-      ) {
-        const resObj = exceptionResponse as Record<string, any>;
-        message = resObj.message || exception.message;
-        if (Array.isArray(resObj.message)) {
-          errors = resObj.message;
-          message = 'Errores de validación en los campos enviados';
-        }
-      }
-    } else if (exception instanceof Error) {
-      message = exception.message;
-      this.logger.error(
-        `Unhandled exception on ${request.method} ${request.url}`,
-        exception.stack,
-      );
-    }
+    const message = this.mensajeSeguro(exception, status);
 
     response.status(status).json({
       success: false,
       statusCode: status,
       message,
-      errors,
+      errors: null,
       timestamp: new Date().toISOString(),
-      path: request.url,
     });
   }
-}
 
+  private mensajeSeguro(exception: unknown, status: number): string {
+    if (status >= 500) return GENERIC_ERROR_MESSAGE;
+
+    if (!(exception instanceof HttpException)) return GENERIC_ERROR_MESSAGE;
+
+    const exceptionResponse = exception.getResponse();
+    let rawMessage = exception.message;
+
+    if (typeof exceptionResponse === 'string') {
+      rawMessage = exceptionResponse;
+    } else if (
+      typeof exceptionResponse === 'object' &&
+      exceptionResponse !== null
+    ) {
+      const resObj = exceptionResponse as Record<string, unknown>;
+      const resMessage = resObj.message;
+      if (typeof resMessage === 'string') rawMessage = resMessage;
+      if (Array.isArray(resMessage)) return 'Por favor revisa los datos enviados.';
+    }
+
+    if (!rawMessage || this.esMensajeTecnico(rawMessage)) {
+      return GENERIC_ERROR_MESSAGE;
+    }
+
+    return rawMessage;
+  }
+
+  private esMensajeTecnico(message: string): boolean {
+    return       /prisma|supabase|postgres|postgresql|sql|database|base de datos|transaction|transacci[oó]n|db\.|historialcambio|uuid|\bid\b|identificador t[eé]cnico|token|endpoint|\bapi\b|ruta|archivo|\.ts\b|\.js\b|node_modules|connection_limit|pool_timeout|ECONN|EPIPE|Cannot GET|Cannot POST|Cannot PUT|Cannot PATCH|Cannot DELETE/i.test(
+      message,
+    );
+  }
+
+  private detalleCompleto(exception: unknown): string {
+    if (exception instanceof Error) {
+      return JSON.stringify({
+        name: exception.name,
+        message: exception.message,
+        stack: exception.stack,
+      });
+    }
+
+    try {
+      return JSON.stringify(exception);
+    } catch {
+      return String(exception);
+    }
+  }
+}

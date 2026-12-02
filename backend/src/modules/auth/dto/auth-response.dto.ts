@@ -10,6 +10,9 @@ export class AuthUserDto {
   @ApiProperty({ description: 'Correo electrónico', example: 'carestrepo@sena.edu.co' })
   correo: string;
 
+  @ApiPropertyOptional({ description: 'Teléfono de contacto' })
+  telefono?: string | null;
+
   @ApiProperty({ description: 'Rol asignado', example: 'admin' })
   rol: string;
 
@@ -30,13 +33,19 @@ export class AuthUserDto {
 
   @ApiPropertyOptional({ description: 'Centro de formación', example: 'Centro de Teleinformática y Producción Industrial - Cauca' })
   centro?: string;
+
+  @ApiPropertyOptional({
+    description: 'Indica si el usuario debe restablecer la contraseña',
+    example: false,
+  })
+  debeRestablecerPassword?: boolean;
 }
 
 export class AuthResponseDto {
-  @ApiProperty({ description: 'Token de acceso JWT', example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' })
+  @ApiProperty({ description: 'Código de acceso', example: '' })
   accessToken: string;
 
-  @ApiProperty({ description: 'Tiempo de vigencia del token', example: '8h' })
+  @ApiProperty({ description: 'Tiempo de vigencia de tu sesión', example: '8h' })
   expiresIn: string;
 
   @ApiProperty({ description: 'Información del usuario autenticado', type: AuthUserDto })

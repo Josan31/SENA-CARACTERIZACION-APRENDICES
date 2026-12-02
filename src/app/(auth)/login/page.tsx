@@ -1,6 +1,5 @@
 "use client";
 
-import { authenticate } from "@/lib/users";
 import { saveSession, getDefaultRouteForUser } from "@/lib/auth";
 import { apiClient, ApiClientError } from "@/lib/api-client";
 import {
@@ -121,11 +120,13 @@ interface AuthApiResponse {
     correo: string;
     rol: string;
     tipo?: "funcionario" | "aprendiz";
-    tipoDocumento?: string;
+    tipoDocumento: string;
     numeroDocumento?: string;
     ficha?: string;
     programa?: string;
+    telefono?: string;
     centro?: string;
+    debeRestablecerPassword?: boolean;
   };
 }
 
@@ -159,46 +160,26 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      // 1. Intentar autenticar contra la API interna de Next.js (/api/auth/login) que consulta Supabase
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          identificador: cleanDoc,
-          password: cleanPass,
-          tipoDocumento: docType,
-        }),
+      const authData = await apiClient.post<AuthApiResponse>("/auth/login", {
+        identificador: cleanDoc,
+        password: cleanPass,
+        tipoDocumento: docType,
       });
 
-      const authData = await res.json();
-
-      if (res.ok && authData?.accessToken && authData?.user) {
-        saveSession(authData.accessToken, authData.user);
-        const targetUrl = getDefaultRouteForUser(authData.user);
-        window.location.href = targetUrl;
+      if (!authData?.accessToken || !authData?.user) {
+        setError("El servidor no devolvió una sesión válida.");
         return;
       }
 
-      if (!res.ok && authData?.error) {
-        setError(authData.error);
-        setIsLoading(false);
-        return;
-      }
+      saveSession(authData.accessToken, authData.user);
+      window.location.href = authData.user.debeRestablecerPassword
+        ? "/cambiar-password"
+        : getDefaultRouteForUser(authData.user);
     } catch (err) {
-      console.warn("API interna no disponible o error de red, ejecutando autenticación local:", err);
-      const authResult = authenticate(cleanDoc, cleanPass);
-
-      if (!authResult.success) {
-        setError(authResult.error || "Credenciales incorrectas.");
-        setIsLoading(false);
-        return;
-      }
-
-      if (typeof window !== "undefined" && authResult.user) {
-        saveSession("demo_token", authResult.user);
-        const targetUrl = getDefaultRouteForUser(authResult.user);
-        window.location.href = targetUrl;
-        return;
+      if (err instanceof ApiClientError) {
+        setError(err.message);
+      } else {
+        setError("No se pudo conectar con el servidor institucional. Intenta nuevamente.");
       }
     } finally {
       setIsLoading(false);
@@ -217,6 +198,7 @@ export default function LoginPage() {
             src="/login-images/bg-noise-login.png"
             alt="Patrón de fondo"
             fill
+            sizes="(min-width: 1280px) 60vw, (min-width: 1024px) 50vw, 100vw"
             className="object-cover"
             priority
           />
@@ -263,6 +245,8 @@ export default function LoginPage() {
               src="/login-images/ilustration-login.png"
               alt="Ilustración CARACTERIZA SENA"
               fill
+              sizes="(min-width: 1280px) 60vw, (min-width: 1024px) 50vw, 100vw"
+              loading="eager"
               priority
               className="object-contain object-bottom drop-shadow-md"
             />

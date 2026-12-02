@@ -12,7 +12,7 @@ export const PREGUNTAS_INICIALES: Record<string, PreguntaFormulario[]> = {
       seccion: "Datos Personales",
       label: "Nombres y Apellidos Completos",
       tipo: "text",
-      placeholder: "Ej: Valentina Gómez Mejía",
+      placeholder: "Ej: Ana Pérez",
       requerido: true,
       orden: 1,
       activo: true,
@@ -768,35 +768,15 @@ export async function savePreguntasModulo(
     orden: idx + 1,
   }));
 
-  // 1. Persistencia local inmediata para respuesta instantánea
-  if (typeof window !== "undefined") {
-    try {
-      localStorage.setItem(
-        `${STORAGE_KEY_PREFIX}${moduloId}`,
-        JSON.stringify(ordenadas)
-      );
-      // Disparar evento para que cualquier vista abierta de Aprendiz o Admin se actualice
-      window.dispatchEvent(
-        new CustomEvent("sena_preguntas_actualizadas", {
-          detail: { moduloId, preguntas: ordenadas },
-        })
-      );
-    } catch (err) {
-      console.error("Error al guardar preguntas en localStorage:", err);
-    }
-  }
-
-  // 2. Persistencia en Backend (API Route)
   try {
-    const res = await fetch("/api/formularios/preguntas", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ moduloId, preguntas: ordenadas }),
-    });
-    return res.ok;
-  } catch (err) {
-    console.warn("Backend no disponible temporalmente, guardado en cliente:", err);
+    const { apiClient } = await import("./api-client");
+    await apiClient.put(`/formularios/${encodeURIComponent(moduloId)}/preguntas`, { preguntas: ordenadas });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("sena_preguntas_actualizadas", { detail: { moduloId, preguntas: ordenadas } }));
+    }
     return true;
+  } catch {
+    return false;
   }
 }
 

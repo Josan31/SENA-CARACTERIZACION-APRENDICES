@@ -42,9 +42,9 @@ export async function GET(req: NextRequest) {
       total: filtered.length,
       respuestas: filtered,
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
-      { success: false, error: error.message || "Error al obtener respuestas" },
+      { success: false, error: "No se pudieron obtener las respuestas." },
       { status: 500 }
     );
   }
@@ -97,12 +97,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Respuestas del módulo "${body.moduloId}" guardadas exitosamente en el backend.`,
+      message: `Respuestas del módulo "${body.moduloId}" guardadas exitosamente.`,
       fecha: record.fechaActualizacion,
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
-      { success: false, error: error.message || "Error al guardar respuestas" },
+      { success: false, error: "No se pudieron guardar las respuestas." },
       { status: 500 }
     );
   }

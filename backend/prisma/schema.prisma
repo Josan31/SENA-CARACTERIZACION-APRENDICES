@@ -144,8 +144,10 @@ model Aprendiz {
   contactoEmergenciaTelefono     String? @map("contacto_emergencia_telefono") @db.VarChar(15)
   contactoEmergenciaParentescoId String? @map("contacto_emergencia_parentesco_id") @db.Uuid
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  deletedBy String?   @map("deleted_by") @db.Uuid
 
   // Catálogos foráneos
   tipoDocumento                Catalogo  @relation("AprendizTipoDoc", fields: [tipoDocumentoId], references: [id])
@@ -172,6 +174,8 @@ model Aprendiz {
   caracterizaciones       Caracterizacion[]
   egresados               Egresado[]
   auditorias              AuditoriaAcceso[]
+
+  @@index([deletedAt])
 
   @@index([numeroDocumento])
   @@index([usuario])
@@ -566,15 +570,56 @@ model Usuario {
   correo    String   @unique @db.VarChar(100)
   password  String   @db.VarChar(255) // SOLO el hash (bcrypt/argon2/scrypt), nunca texto plano
   rol       String   @db.VarChar(30) // lider_bienestar, direccion_regional, coordinacion, calidad, admin
+  telefono  String?  @db.VarChar(30)
   activo    Boolean  @default(true)
+  debeRestablecerPassword Boolean @default(false) @map("debe_restablecer_password")
   createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  deletedBy String?   @map("deleted_by") @db.Uuid
 
   auditorias AuditoriaAcceso[]
 
   @@index([correo])
   @@index([rol])
+  @@index([deletedAt])
   @@map("usuarios")
+}
+
+model Formulario {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  moduloId  String   @unique @map("modulo_id") @db.VarChar(80)
+  nombre    String   @db.VarChar(150)
+  descripcion String?  @db.Text
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  preguntas PreguntaFormulario[]
+
+  @@map("formularios")
+}
+
+model PreguntaFormulario {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  formularioId String   @map("formulario_id") @db.Uuid
+  moduloId     String   @map("modulo_id") @db.VarChar(80)
+  seccion      String   @default("General") @db.VarChar(150)
+  label        String   @db.VarChar(500)
+  tipo         String   @db.VarChar(40)
+  placeholder  String?  @db.VarChar(500)
+  requerido    Boolean  @default(false)
+  orden        Int      @default(0)
+  activo       Boolean  @default(true)
+  opciones     Json?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  formulario Formulario @relation(fields: [formularioId], references: [id], onDelete: Cascade)
+
+  @@index([formularioId])
+  @@index([moduloId])
+  @@map("preguntas_formulario")
 }
 
 model RolPermiso {
@@ -585,6 +630,39 @@ model RolPermiso {
 
   @@unique([rol, modulo])
   @@map("roles_permisos")
+}
+
+// ------------------------------------------------------------------------------
+// 23. HISTORIAL DE CAMBIOS (auditoría de datos con restauración)
+// Append-only: las migraciones revocan UPDATE/DELETE y agregan un trigger.
+// ------------------------------------------------------------------------------
+model HistorialCambio {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  entidad           String    @db.VarChar(50)
+  entidadId         String    @map("entidad_id") @db.Uuid
+  accion            String    @db.VarChar(20) // CREAR, ACTUALIZAR, ELIMINAR, RESTAURAR, EXPORTAR
+  datosAnteriores   Json?     @map("datos_anteriores") @db.JsonB
+  datosNuevos       Json?     @map("datos_nuevos") @db.JsonB
+  camposModificados String[]  @default([]) @map("campos_modificados")
+  usuarioId         String?   @map("usuario_id") @db.VarChar(64)
+  usuarioRol        String?   @map("usuario_rol") @db.VarChar(30)
+  ip                String?   @db.VarChar(45)
+  userAgent         String?   @map("user_agent") @db.VarChar(512)
+  requestId         String?   @map("request_id") @db.VarChar(64)
+  restauradoDeId    String?   @map("restaurado_de_id") @db.Uuid
+  motivo            String?   @db.Text
+
+  restauradoDe  HistorialCambio?  @relation("HistorialRestauraciones", fields: [restauradoDeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  restauraciones HistorialCambio[] @relation("HistorialRestauraciones")
+
+  @@index([entidad, entidadId])
+  @@index([entidad, entidadId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([usuarioId])
+  @@index([accion])
+  @@index([entidad, accion])
+  @@map("historial_cambios")
 }
 
 // ------------------------------------------------------------------------------

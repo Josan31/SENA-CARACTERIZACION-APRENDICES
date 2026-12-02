@@ -50,7 +50,7 @@ export default function FormularioConfirmacionEnvio({
   const [showModal, setShowModal] = useState(false);
 
   const data = {
-    nombre: initialData.nombre || "Valentina Gómez Mejía",
+      nombre: initialData.nombre || "",
     documento: initialData.documento || "C.C. 1061789456 (19 años)",
     correo: initialData.correo || "valentinagomezmejia@misena.edu.co",
     telefono: initialData.telefono || "3108924411",

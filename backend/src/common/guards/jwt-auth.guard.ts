@@ -11,7 +11,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     _status?: any,
   ): TUser {
     if (err || !user) {
-      let mensaje = 'Acceso no autorizado: debes incluir un token JWT válido';
+      let mensaje = 'Acceso no autorizado: inicia sesión de nuevo';
       if (info?.name === 'TokenExpiredError') {
         mensaje = 'La sesión ha expirado. Por favor inicia sesión nuevamente.';
       } else if (info?.name === 'JsonWebTokenError') {
