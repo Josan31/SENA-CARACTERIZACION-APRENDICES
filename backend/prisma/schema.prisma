@@ -92,6 +92,7 @@ model Ficha {
   modalidadId           String   @map("modalidad_id") @db.Uuid
   nivelFormacionId      String   @map("nivel_formacion_id") @db.Uuid // Técnico / Tecnólogo
   instructorResponsable String?  @map("instructor_responsable") @db.VarChar(150)
+  activo                Boolean  @default(true) // borrado lógico: false = desactivada, no se elimina
   createdAt             DateTime @default(now()) @map("created_at")
   updatedAt             DateTime @updatedAt @map("updated_at")
 

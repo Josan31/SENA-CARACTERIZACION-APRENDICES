@@ -154,7 +154,7 @@ export default function GraficosVectorialesAccesibles({
         </div>
         <Image
           src="/sena-logo-reporte.png"
-          alt="SENA"
+          alt="Logotipo SENA"
           width={38}
           height={38}
           className="object-contain shrink-0 hidden sm:block"

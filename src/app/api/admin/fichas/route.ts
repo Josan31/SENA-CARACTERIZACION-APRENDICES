@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 export async function GET() {
   try {
     const fichas = await prisma.ficha.findMany({
+      where: { activo: true },
       select: {
         id: true,
         numeroFicha: true,
@@ -26,11 +27,11 @@ export async function GET() {
     const formatted = fichas.map((f) => ({
       id: f.id,
       numeroFicha: f.numeroFicha,
-      programa: f.programa?.valor || "Programa no especificado",
-      jornada: f.jornada?.valor || "Diurna",
-      modalidad: f.modalidad?.valor || "Presencial",
-      nivelFormacion: f.nivelFormacion?.valor || "Tecnólogo",
-      instructorResponsable: f.instructorResponsable || "Por asignar",
+      programa: f.programa?.valor ?? null,
+      jornada: f.jornada?.valor ?? null,
+      modalidad: f.modalidad?.valor ?? null,
+      nivelFormacion: f.nivelFormacion?.valor ?? null,
+      instructorResponsable: f.instructorResponsable ?? null,
       totalAprendices: f._count?.formaciones || 0,
     }));
 

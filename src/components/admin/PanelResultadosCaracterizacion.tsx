@@ -69,11 +69,9 @@ export default function PanelResultadosCaracterizacion() {
                   respuestas: {
                     nombre: ap.nombreCompleto,
                     numDoc: doc,
-                    tipoDoc: ap.tipoDocumento || "CC",
-                    programa: ap.programa,
-                    ficha: ap.ficha,
-                    estrato: "Estrato 2",
-                    municipio: "Centro de Formación SENA",
+                    tipoDoc: ap.tipoDocumento ?? "",
+                    programa: ap.programa ?? "",
+                    ficha: ap.ficha ?? "",
                   },
                   fechaActualizacion: ap.createdAt || new Date().toISOString(),
                 });
@@ -121,17 +119,17 @@ export default function PanelResultadosCaracterizacion() {
       const mapaAprendices: Record<string, ApprenticeResultData> = {};
 
       for (const item of combinados) {
-        const doc = item.aprendizDoc || "1061789456";
-        if (!mapaAprendices[doc]) {
-          mapaAprendices[doc] = {
-            aprendizDoc: doc,
-            nombre: "",
-            programa: "Análisis y Desarrollo de Software (ADSO)",
-            ficha: "2670142",
-            fechaRadicado: item.fechaActualizacion || new Date().toISOString(),
-            modulos: {},
-          };
-        }
+      const doc = item.aprendizDoc || "";
+      if (!mapaAprendices[doc]) {
+        mapaAprendices[doc] = {
+          aprendizDoc: doc,
+          nombre: "",
+          programa: "",
+          ficha: "",
+          fechaRadicado: item.fechaActualizacion || new Date().toISOString(),
+          modulos: {},
+        };
+      }
 
         mapaAprendices[doc].modulos[
           item.moduloId as keyof ApprenticeResultData["modulos"]
@@ -337,7 +335,7 @@ export default function PanelResultadosCaracterizacion() {
             ))}
           </select>
           <Link
-            href={`/admin/resultados/${selectedDoc || "1061789456"}`}
+            href={`/admin/resultados/${selectedDoc}`}
             className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-sena-green hover:bg-sena-green-dark text-white px-3.5 py-2 text-xs font-bold transition-all shadow-xs hover:scale-105 active:scale-95 shrink-0"
           >
             <span>Ver Detalle</span>
@@ -423,13 +421,11 @@ export default function PanelResultadosCaracterizacion() {
             <div className="space-y-3.5 my-2 text-xs">
               <div>
                 <div className="flex justify-between font-medium text-slate-700 mb-1">
-                  <span>COVID-19 (3 Dosis)</span>
-                  <span className="text-emerald-600 font-bold flex items-center gap-1">
-                    <CheckCircle2 size={13} /> 100%
-                  </span>
+                  <span>COVID-19</span>
+                  <span className="text-slate-500 font-bold">Sin datos</span>
                 </div>
                 <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                  <div className="bg-emerald-500 h-full rounded-full w-full"></div>
+                  <div className="bg-emerald-500 h-full rounded-full w-0"></div>
                 </div>
               </div>
 

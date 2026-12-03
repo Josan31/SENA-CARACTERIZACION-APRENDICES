@@ -1,39 +1,29 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import { MetricCard } from "@/components/admin/MetricCard";
 import { QuickActionCard } from "@/components/admin/QuickActionCard";
 import { AdminBanner } from "@/components/admin/AdminBanner";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { rolLabel } from "@/lib/roles";
-import { BarChart2, Zap } from "lucide-react";
+import { apiClient } from "@/lib/api-client";
+import { BarChart2, Loader2, RefreshCw, Zap } from "lucide-react";
 
-const METRICS = [
-  {
-    id: "total",
-    label: "Usuarios",
-    value: 250,
-    icon: "lucide:users",
-  },
-  {
-    id: "unanswered",
-    label: "no han respondido encuestas",
-    value: 27,
-    icon: "lucide:clipboard-x",
-  },
-  {
-    id: "inprogress",
-    label: "han respondido 0/3 encuestas",
-    value: 110,
-    icon: "lucide:clipboard-list",
-  },
-  {
-    id: "completed",
-    label: "han respondido 0/6 encuestas",
-    value: 50,
-    icon: "lucide:clipboard-check",
-  },
-] as const;
+interface EstadisticasPanel {
+  aprendicesActivos: number;
+  fichasActivas: number;
+  usuariosActivos: number;
+  caracterizacionesCompletas: number;
+  caracterizacionesEnCurso: number;
+  caracterizacionesPendienteActualizar: number;
+  aprendicesSinIniciar: number;
+  aprendicesConCaracterizacionCompleta: number;
+  aprendicesConCaracterizacionEnCurso: number;
+  aprendicesConCaracterizacionPendienteActualizar: number;
+  generadoEn: string;
+  cacheTtlSegundos: number;
+}
 
 const QUICK_ACTIONS = [
   {
@@ -76,6 +66,27 @@ const QUICK_ACTIONS = [
 
 export default function AdminHomePage() {
   const user = useCurrentUser();
+  const [stats, setStats] = useState<EstadisticasPanel | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  const cargarEstadisticas = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const data = await apiClient.get<EstadisticasPanel>("/admin/estadisticas");
+      setStats(data ?? null);
+    } catch {
+      setStats(null);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    cargarEstadisticas();
+  }, [cargarEstadisticas]);
 
   const nombre = user?.nombre?.trim() || "—";
   const rol = rolLabel(user?.rol);
@@ -127,11 +138,36 @@ export default function AdminHomePage() {
           <BarChart2 size={20} className="text-sena-green" strokeWidth={2.5} />
           Información básica
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {METRICS.map((m) => (
-            <MetricCard key={m.id} {...m} />
-          ))}
-        </div>
+        {loading ? (
+          <div className="flex items-center justify-center gap-3 rounded-2xl border border-gray-100 bg-white p-8 text-sm font-semibold text-gray-500">
+            <Loader2 size={20} className="animate-spin text-sena-green" />
+            Cargando información...
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-red-100 bg-white p-8 text-center">
+            <p className="text-sm font-semibold text-red-600">No se pudo cargar. Reintentar</p>
+            <button
+              type="button"
+              onClick={cargarEstadisticas}
+              className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              <RefreshCw size={14} />
+              Reintentar
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            {[
+              { id: "aprendices", label: "Aprendices activos", value: stats?.aprendicesActivos ?? "Sin datos", icon: "lucide:users" },
+              { id: "fichas", label: "Fichas activas", value: stats?.fichasActivas ?? "Sin datos", icon: "lucide:book-open" },
+              { id: "completas", label: "Caracterizaciones completas", value: stats?.caracterizacionesCompletas ?? "Sin datos", icon: "lucide:clipboard-check" },
+              { id: "encurso", label: "Caracterizaciones en curso", value: stats?.caracterizacionesEnCurso ?? "Sin datos", icon: "lucide:clipboard-list" },
+              { id: "sininiciar", label: "Aprendices sin iniciar", value: stats?.aprendicesSinIniciar ?? "Sin datos", icon: "lucide:clipboard-x" },
+            ].map((m) => (
+              <MetricCard key={m.id} {...m} />
+            ))}
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="actions-heading">

@@ -134,3 +134,30 @@ describe('frase clara de actualización', () => {
     expect(eventos[0].resumen).toContain('su teléfono');
   });
 });
+
+describe('mensaje de historial para fichas', () => {
+  it('"X creó la ficha N de Programa"', () => {
+    const eventos = agruparHistorial(
+      [
+        registro({
+          entidad: 'Ficha',
+          accion: 'CREAR',
+          datosNuevos: { numeroFicha: '2807893', programa: 'Contabilidad y Finanzas', programaId: 'p1' },
+          usuarioId: 'u1',
+        }),
+      ],
+      'admin',
+      new Map([['u1', 'Didier Aragon']]),
+    );
+    expect(eventos[0].resumen).toBe('Didier Aragon creó la ficha 2807893 de Contabilidad y Finanzas');
+  });
+
+  it('desactivar ficha', () => {
+    const eventos = agruparHistorial(
+      [registro({ entidad: 'Ficha', accion: 'ELIMINAR', datosNuevos: { numeroFicha: '2807893', programa: 'Contabilidad y Finanzas' }, usuarioId: 'u1' })],
+      'admin',
+      new Map([['u1', 'Didier Aragon']]),
+    );
+    expect(eventos[0].resumen).toBe('Didier Aragon desactivó la ficha 2807893 de Contabilidad y Finanzas');
+  });
+});

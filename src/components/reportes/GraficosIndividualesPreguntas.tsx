@@ -18,82 +18,7 @@ export interface PreguntaGraficoItem {
   }[];
 }
 
-export const PREGUNTAS_GRAFICOS_DEFECTO: PreguntaGraficoItem[] = [
-  {
-    id: "regimen-salud",
-    categoria: "Salud y Seguridad Social",
-    pregunta: "¿A qué régimen de seguridad social en salud perteneces actualmente?",
-    totalRespuestas: 148,
-    tipo: "donut",
-    opciones: [
-      { label: "Régimen Contributivo (Cotizante / Beneficiario)", conteo: 98, porcentaje: 66, color: "#008f4c" },
-      { label: "Régimen Subsidiado (Sisbén)", conteo: 42, porcentaje: 28, color: "#00304d" },
-      { label: "Régimen Especial (Fuerzas Militares / Magisterio)", conteo: 5, porcentaje: 4, color: "#159b83" },
-      { label: "Sin Afiliación / En trámite", conteo: 3, porcentaje: 2, color: "#e11d48" },
-    ],
-  },
-  {
-    id: "estrato-vivienda",
-    categoria: "Situación Socioeconómica",
-    pregunta: "¿Cuál es el estrato socioeconómico de la vivienda donde habitas?",
-    totalRespuestas: 148,
-    tipo: "barras",
-    opciones: [
-      { label: "Estrato 1 (Bajo - Bajo)", conteo: 56, porcentaje: 38, color: "#008f4c" },
-      { label: "Estrato 2 (Bajo)", conteo: 53, porcentaje: 36, color: "#159b83" },
-      { label: "Estrato 3 (Medio - Bajo)", conteo: 33, porcentaje: 22, color: "#00304d" },
-      { label: "Estrato 4 o superior", conteo: 6, porcentaje: 4, color: "#f59e0b" },
-    ],
-  },
-  {
-    id: "esquema-covid",
-    categoria: "Inmunización y Bioseguridad",
-    pregunta: "¿Cuenta con el esquema de vacunación contra COVID-19?",
-    totalRespuestas: 148,
-    tipo: "donut",
-    opciones: [
-      { label: "Esquema Completo (3 o más dosis)", conteo: 135, porcentaje: 91, color: "#008f4c" },
-      { label: "Esquema Incompleto (1 o 2 dosis)", conteo: 11, porcentaje: 8, color: "#f59e0b" },
-      { label: "Sin Vacunación", conteo: 2, porcentaje: 1, color: "#e11d48" },
-    ],
-  },
-  {
-    id: "situacion-laboral",
-    categoria: "Perfil Ocupacional",
-    pregunta: "¿Cuál es su situación laboral y de ocupación durante la formación?",
-    totalRespuestas: 148,
-    tipo: "barras",
-    opciones: [
-      { label: "Dedicación Exclusiva a Formación SENA", conteo: 118, porcentaje: 80, color: "#008f4c" },
-      { label: "Trabajo Ocasional / Informal", conteo: 21, porcentaje: 14, color: "#159b83" },
-      { label: "Trabajo Formal (Contrato laboral)", conteo: 9, porcentaje: 6, color: "#00304d" },
-    ],
-  },
-  {
-    id: "tenencia-vivienda",
-    categoria: "Situación Socioeconómica",
-    pregunta: "¿Cuál es el tipo de tenencia de la vivienda familiar?",
-    totalRespuestas: 148,
-    tipo: "donut",
-    opciones: [
-      { label: "Arrendada / En alquiler", conteo: 74, porcentaje: 50, color: "#00304d" },
-      { label: "Propia (Pagada o en amortización)", conteo: 47, porcentaje: 32, color: "#008f4c" },
-      { label: "Familiar / Prestada sin costo", conteo: 27, porcentaje: 18, color: "#159b83" },
-    ],
-  },
-  {
-    id: "nivel-educativo-previo",
-    categoria: "Trayectoria Formativa",
-    pregunta: "¿Cuál fue el último nivel educativo aprobado antes de ingresar al SENA?",
-    totalRespuestas: 148,
-    tipo: "barras",
-    opciones: [
-      { label: "Bachiller Académico / Técnico", conteo: 96, porcentaje: 65, color: "#008f4c" },
-      { label: "Técnico Laboral SENA previo", conteo: 31, porcentaje: 21, color: "#159b83" },
-      { label: "Universitario / Educación Superior incompleta", conteo: 21, porcentaje: 14, color: "#00304d" },
-    ],
-  },
-];
+export const PREGUNTAS_GRAFICOS_DEFECTO: PreguntaGraficoItem[] = [];
 
 export default function GraficosIndividualesPreguntas({
   preguntas = PREGUNTAS_GRAFICOS_DEFECTO,
@@ -180,7 +105,7 @@ export default function GraficosIndividualesPreguntas({
         <div className="flex items-center gap-3 shrink-0">
           <Image
             src="/sena-logo-reporte.png"
-            alt="SENA"
+            alt="Logotipo SENA"
             width={34}
             height={34}
             className="object-contain"

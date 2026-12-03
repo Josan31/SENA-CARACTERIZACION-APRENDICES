@@ -506,13 +506,14 @@ export class AprendicesService {
         : null;
 
       if (!ficha) {
-        ficha = await tx.ficha.findFirst({ include: { programa: true } });
+        ficha = await tx.ficha.findFirst({
+          where: { activo: true },
+          include: { programa: true },
+        });
       }
       if (!ficha) {
-        ficha = await this.getOrCreateFicha(
-          tx,
-          '3210115',
-          'Programación de Software',
+        throw new BadRequestException(
+          'No hay fichas activas. Crea una ficha antes de registrar aprendices.',
         );
       }
 
@@ -618,8 +619,12 @@ export class AprendicesService {
     });
     if (existente) return existente;
 
-    const nombrePrograma =
-      this.texto(programaNombre) || 'Análisis y Desarrollo de Software';
+    const nombrePrograma = this.texto(programaNombre);
+    if (!nombrePrograma) {
+      throw new BadRequestException(
+        'El programa es obligatorio para crear la ficha.',
+      );
+    }
     const programa = await this.obtenerOCrearCatalogo(
       tx,
       'programa',
@@ -649,7 +654,7 @@ export class AprendicesService {
         jornadaId: jornada.id,
         modalidadId: modalidad.id,
         nivelFormacionId: nivel.id,
-        instructorResponsable: 'Instructor Responsable Ficha',
+        instructorResponsable: null,
       },
       include: { programa: true },
     });

@@ -55,7 +55,7 @@ export function AdminBanner() {
       <div className="absolute inset-0 pointer-events-none z-0 opacity-40 mix-blend-multiply rounded-3xl overflow-hidden" aria-hidden="true">
         <Image
           src="/login-images/bg-noise-login.png"
-          alt=""
+          alt="Textura decorativa de fondo"
           fill
           sizes="100vw"
           className="object-cover"

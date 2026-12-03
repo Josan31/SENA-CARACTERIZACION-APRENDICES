@@ -299,7 +299,7 @@ export default function DetalleResultadosAprendizPage() {
         <div className="flex items-center gap-3">
           <Image
             src="/sena-logo-reporte.png"
-            alt="SENA"
+            alt="Logotipo SENA"
             width={32}
             height={32}
             className="object-contain"
@@ -525,7 +525,7 @@ export default function DetalleResultadosAprendizPage() {
           </div>
           <Image
             src="/sena-logo-reporte.png"
-            alt="Logo SENA"
+            alt="Logotipo SENA"
             width={34}
             height={34}
             className="object-contain"
@@ -705,7 +705,7 @@ export default function DetalleResultadosAprendizPage() {
         >
           <Image
             src="/sena-logo-reporte.png"
-            alt="SENA"
+            alt="Logotipo SENA"
             width={18}
             height={18}
             className="brightness-0 invert object-contain"

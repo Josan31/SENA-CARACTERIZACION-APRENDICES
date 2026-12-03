@@ -9,6 +9,7 @@ import { AprendicesModule } from './modules/aprendices/aprendices.module.js';
 import { CaracterizacionesModule } from './modules/caracterizaciones/caracterizaciones.module.js';
 import { SaludModule } from './modules/salud/salud.module.js';
 import { ReportesModule } from './modules/reportes/reportes.module.js';
+import { EstadisticasModule } from './modules/estadisticas/estadisticas.module.js';
 import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
 import { AuditoriaModule } from './modules/auditoria/auditoria.module.js';
 import { HistorialModule } from './modules/historial/historial.module.js';
@@ -32,6 +33,7 @@ import { AppService } from './app.service.js';
     CaracterizacionesModule,
     SaludModule,
     ReportesModule,
+    EstadisticasModule,
     UsuariosModule,
   ],
   controllers: [AppController],

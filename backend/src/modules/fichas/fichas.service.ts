@@ -1,19 +1,30 @@
 import {
   BadRequestException,
-  ForbiddenException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import { PRISMA_TRANSACTION_OPTIONS } from '../../database/prisma.constants.js';
 import { JwtPayload } from '../../common/strategies/jwt.strategy.js';
-import { ROLES } from '../../common/constants/roles.constant.js';
 import {
   ACCIONES_AUDITORIA,
   ENTIDADES_AUDITORIA,
 } from '../auditoria/auditoria.constants.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
-import { EliminarFichaQueryDto } from './dto/eliminar-ficha-query.dto.js';
+import { CrearFichaDto } from './dto/crear-ficha.dto.js';
+import { ActualizarFichaDto } from './dto/actualizar-ficha.dto.js';
+import { ListarFichasQueryDto } from './dto/listar-fichas-query.dto.js';
+
+const NUMERO_FICHA_REGEX = /^\d+$/;
+
+const FICHA_INCLUDE = {
+  programa: true,
+  jornada: true,
+  modalidad: true,
+  nivelFormacion: true,
+} as const;
 
 @Injectable()
 export class FichasService {
@@ -22,199 +33,272 @@ export class FichasService {
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  async eliminar(query: EliminarFichaQueryDto, user: JwtPayload) {
-    const numeroFicha = String(query.numeroFicha ?? '').trim();
-    const eliminarTodo =
-      query.all === 'true' ||
-      ['all', 'todas'].includes(numeroFicha.toLowerCase());
+  async listar(query: ListarFichasQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const search = query.search?.trim() ?? '';
 
-    if (eliminarTodo) {
-      return this.eliminarTodas(query.preview === 'true', user);
+    const where: Prisma.FichaWhereInput = {};
+
+    if (query.activo === 'true') where.activo = true;
+    else if (query.activo === 'false') where.activo = false;
+
+    if (search) {
+      where.OR = [
+        { numeroFicha: { contains: search, mode: 'insensitive' } },
+        { programa: { valor: { contains: search, mode: 'insensitive' } } },
+        { instructorResponsable: { contains: search, mode: 'insensitive' } },
+      ];
     }
 
-    if (!numeroFicha) {
-      throw new BadRequestException(
-        'El número de ficha es obligatorio para eliminar.',
-      );
-    }
+    const [total, fichas] = await this.prisma.$transaction([
+      this.prisma.ficha.count({ where }),
+      this.prisma.ficha.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: { numeroFicha: 'asc' },
+        include: {
+          ...FICHA_INCLUDE,
+          _count: { select: { formaciones: { where: { aprendiz: { deletedAt: null } } } } },
+        },
+      }),
+    ]);
 
-    const ficha = await this.prisma.ficha.findUnique({
-      where: { numeroFicha },
+    return {
+      fichas: fichas.map((f) => this.aRespuesta(f)),
+      pagination: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    };
+  }
+
+  async listarActivas() {
+    const fichas = await this.prisma.ficha.findMany({
+      where: { activo: true },
+      orderBy: { numeroFicha: 'asc' },
       include: {
-        programa: true,
-        formaciones: { select: { aprendizId: true } },
+        ...FICHA_INCLUDE,
+        _count: { select: { formaciones: { where: { aprendiz: { deletedAt: null } } } } },
       },
     });
+    return fichas.map((f) => this.aRespuesta(f));
+  }
 
-    if (!ficha) {
-      throw new NotFoundException(
-        `La ficha '${numeroFicha}' no existe.`,
-      );
-    }
-
-    const aprendizIds = [
-      ...new Set(ficha.formaciones.map((formacion) => formacion.aprendizId)),
-    ];
-    const totalAprendices = await this.prisma.aprendiz.count({
-      where: { id: { in: aprendizIds }, deletedAt: null },
+  async obtenerPorId(id: string) {
+    const ficha = await this.prisma.ficha.findUnique({
+      where: { id },
+      include: {
+        ...FICHA_INCLUDE,
+        _count: { select: { formaciones: { where: { aprendiz: { deletedAt: null } } } } },
+      },
     });
+    if (!ficha) throw new NotFoundException('La ficha no existe.');
+    return this.aRespuesta(ficha);
+  }
 
-    if (query.preview === 'true') {
-      return {
-        success: true,
-        preview: true,
-        numeroFicha: ficha.numeroFicha,
-        programa: ficha.programa?.valor ?? 'Sin programa',
-        totalAprendices,
-      };
-    }
-
-    if (user.rol !== ROLES.ADMIN) {
-      throw new ForbiddenException(
-        'Solo un administrador puede eliminar una ficha completa.',
-      );
-    }
-
-    const fichaAuditoria = this.sinRelaciones(ficha);
+  async crear(dto: CrearFichaDto, _user: JwtPayload) {
+    const numeroFicha = this.normalizarNumeroFicha(dto.numeroFicha);
 
     return this.prisma.$transaction(async (tx) => {
-      const formaciones = await tx.formacion.findMany({
-        where: { fichaId: ficha.id },
+      await this.asegurarNumeroDisponible(tx, numeroFicha, null);
+
+      const programa = await this.obtenerCatalogo(tx, dto.programaId, 'programa', 'El programa no es válido.');
+      const jornada = await this.obtenerCatalogo(tx, dto.jornadaId, 'jornada', 'La jornada no es válida.');
+      const modalidad = await this.obtenerCatalogo(tx, dto.modalidadId, 'modalidad', 'La modalidad no es válida.');
+      const nivel = await this.obtenerCatalogo(tx, dto.nivelFormacionId, 'nivel_formacion', 'El nivel de formación no es válido.');
+
+      const creada = await tx.ficha.create({
+        data: {
+          numeroFicha,
+          programaId: programa.id,
+          jornadaId: jornada.id,
+          modalidadId: modalidad.id,
+          nivelFormacionId: nivel.id,
+          instructorResponsable: dto.instructorResponsable?.trim() || null,
+          activo: true,
+        },
+        include: FICHA_INCLUDE,
       });
-
-      for (const formacion of formaciones) {
-        const aprendiz = await tx.aprendiz.findFirst({
-          where: { id: formacion.aprendizId, deletedAt: null },
-        });
-        if (!aprendiz) continue;
-
-        const actualizado = await tx.aprendiz.update({
-          where: { id: aprendiz.id },
-          data: { deletedAt: new Date(), deletedBy: user.sub },
-        });
-        await this.auditoria.registrar(tx, {
-          entidad: ENTIDADES_AUDITORIA.APRENDIZ,
-          entidadId: actualizado.id,
-          accion: ACCIONES_AUDITORIA.ELIMINAR,
-          datosAnteriores: aprendiz,
-          datosNuevos: actualizado,
-          motivo: `Eliminación de la ficha ${ficha.numeroFicha}`,
-        });
-      }
-
-      for (const formacion of formaciones) {
-        await this.auditoria.registrar(tx, {
-          entidad: ENTIDADES_AUDITORIA.FORMACION,
-          entidadId: formacion.id,
-          accion: ACCIONES_AUDITORIA.ELIMINAR,
-          datosAnteriores: formacion,
-          motivo: `Eliminación de la ficha ${ficha.numeroFicha}`,
-        });
-      }
-
-      await tx.formacion.deleteMany({ where: { fichaId: ficha.id } });
 
       await this.auditoria.registrar(tx, {
         entidad: ENTIDADES_AUDITORIA.FICHA,
-        entidadId: ficha.id,
-        accion: ACCIONES_AUDITORIA.ELIMINAR,
-        datosAnteriores: fichaAuditoria,
-        motivo: 'Eliminación de ficha con confirmación administrativa',
+        entidadId: creada.id,
+        accion: ACCIONES_AUDITORIA.CREAR,
+        datosNuevos: this.datosAuditoria(creada, programa.valor),
       });
-      await tx.ficha.delete({ where: { id: ficha.id } });
 
-      return {
-        success: true,
-        message: `Ficha ${ficha.numeroFicha} eliminada con éxito. Los aprendices quedaron inactivos y conservan su historial.`,
-        numeroFicha: ficha.numeroFicha,
-        aprendicesEliminados: totalAprendices,
-      };
+      return this.aRespuesta({ ...creada, _count: { formaciones: 0 } });
     }, PRISMA_TRANSACTION_OPTIONS);
   }
 
-  private async eliminarTodas(preview: boolean, user: JwtPayload) {
-    const [totalAprendices, totalFichas] = await Promise.all([
-      this.prisma.aprendiz.count({ where: { deletedAt: null } }),
-      this.prisma.ficha.count(),
-    ]);
-
-    if (preview) {
-      return {
-        success: true,
-        preview: true,
-        totalAprendices,
-        totalFichas,
-      };
-    }
-
-    if (user.rol !== ROLES.ADMIN) {
-      throw new ForbiddenException(
-        'Solo un administrador puede eliminar todas las fichas y aprendices.',
-      );
-    }
-
+  async actualizar(id: string, dto: ActualizarFichaDto, _user: JwtPayload) {
     return this.prisma.$transaction(async (tx) => {
-      const aprendices = await tx.aprendiz.findMany({
-        where: { deletedAt: null },
+      const actual = await tx.ficha.findUnique({ where: { id }, include: FICHA_INCLUDE });
+      if (!actual) throw new NotFoundException('La ficha no existe.');
+
+      const data: Prisma.FichaUpdateInput = {};
+
+      if (dto.numeroFicha !== undefined) {
+        const numeroFicha = this.normalizarNumeroFicha(dto.numeroFicha);
+        await this.asegurarNumeroDisponible(tx, numeroFicha, id);
+        data.numeroFicha = numeroFicha;
+      }
+
+      let programaValor = actual.programa?.valor ?? '';
+
+      if (dto.programaId !== undefined) {
+        const programa = await this.obtenerCatalogo(tx, dto.programaId, 'programa', 'El programa no es válido.');
+        data.programa = { connect: { id: programa.id } };
+        programaValor = programa.valor;
+      }
+
+      if (dto.jornadaId !== undefined) {
+        const jornada = await this.obtenerCatalogo(tx, dto.jornadaId, 'jornada', 'La jornada no es válida.');
+        data.jornada = { connect: { id: jornada.id } };
+      }
+
+      if (dto.modalidadId !== undefined) {
+        const modalidad = await this.obtenerCatalogo(tx, dto.modalidadId, 'modalidad', 'La modalidad no es válida.');
+        data.modalidad = { connect: { id: modalidad.id } };
+      }
+
+      if (dto.nivelFormacionId !== undefined) {
+        const nivel = await this.obtenerCatalogo(tx, dto.nivelFormacionId, 'nivel_formacion', 'El nivel de formación no es válido.');
+        data.nivelFormacion = { connect: { id: nivel.id } };
+      }
+
+      if (dto.instructorResponsable !== undefined) {
+        data.instructorResponsable = dto.instructorResponsable.trim() || null;
+      }
+
+      const actualizada = await tx.ficha.update({
+        where: { id },
+        data,
+        include: FICHA_INCLUDE,
       });
-      for (const aprendiz of aprendices) {
-        const actualizado = await tx.aprendiz.update({
-          where: { id: aprendiz.id },
-          data: { deletedAt: new Date(), deletedBy: user.sub },
-        });
-        await this.auditoria.registrar(tx, {
-          entidad: ENTIDADES_AUDITORIA.APRENDIZ,
-          entidadId: actualizado.id,
-          accion: ACCIONES_AUDITORIA.ELIMINAR,
-          datosAnteriores: aprendiz,
-          datosNuevos: actualizado,
-          motivo: 'Limpieza administrativa de todos los aprendices',
-        });
-      }
 
-      const formaciones = await tx.formacion.findMany();
-      for (const formacion of formaciones) {
-        await this.auditoria.registrar(tx, {
-          entidad: ENTIDADES_AUDITORIA.FORMACION,
-          entidadId: formacion.id,
-          accion: ACCIONES_AUDITORIA.ELIMINAR,
-          datosAnteriores: formacion,
-          motivo: 'Limpieza administrativa de todas las formaciones',
-        });
-      }
-      await tx.formacion.deleteMany({});
+      await this.auditoria.registrar(tx, {
+        entidad: ENTIDADES_AUDITORIA.FICHA,
+        entidadId: id,
+        accion: ACCIONES_AUDITORIA.ACTUALIZAR,
+        datosAnteriores: this.datosAuditoria(actual, actual.programa?.valor ?? ''),
+        datosNuevos: this.datosAuditoria(actualizada, programaValor),
+      });
 
-      const fichas = await tx.ficha.findMany();
-      for (const ficha of fichas) {
-        await this.auditoria.registrar(tx, {
-          entidad: ENTIDADES_AUDITORIA.FICHA,
-          entidadId: ficha.id,
-          accion: ACCIONES_AUDITORIA.ELIMINAR,
-          datosAnteriores: ficha,
-          motivo: 'Limpieza administrativa de todas las fichas',
-        });
-      }
-      await tx.ficha.deleteMany({});
-
-      return {
-        success: true,
-        message: `Se eliminaron lógicamente ${totalAprendices} aprendices y ${totalFichas} fichas.`,
-        totalAprendices,
-        totalFichas,
-      };
+      return this.aRespuesta(actualizada);
     }, PRISMA_TRANSACTION_OPTIONS);
   }
 
-  private sinRelaciones<T extends { id: string }>(
-    registro: T,
-  ): Record<string, unknown> {
-    return Object.fromEntries(
-      Object.entries(registro).filter(
-        ([, valor]) =>
-          valor === null ||
-          typeof valor !== 'object' ||
-          (valor as Date) instanceof Date,
-      ),
-    );
+  async desactivar(id: string, _user: JwtPayload) {
+    return this.cambiarActivo(id, false);
+  }
+
+  async activar(id: string, _user: JwtPayload) {
+    return this.cambiarActivo(id, true);
+  }
+
+  private async cambiarActivo(id: string, activo: boolean) {
+    return this.prisma.$transaction(async (tx) => {
+      const actual = await tx.ficha.findUnique({ where: { id }, include: FICHA_INCLUDE });
+      if (!actual) throw new NotFoundException('La ficha no existe.');
+
+      const actualizada = await tx.ficha.update({
+        where: { id },
+        data: { activo },
+        include: FICHA_INCLUDE,
+      });
+
+      await this.auditoria.registrar(tx, {
+        entidad: ENTIDADES_AUDITORIA.FICHA,
+        entidadId: id,
+        accion: activo ? ACCIONES_AUDITORIA.RESTAURAR : ACCIONES_AUDITORIA.ELIMINAR,
+        datosAnteriores: this.datosAuditoria(actual, actual.programa?.valor ?? ''),
+        datosNuevos: this.datosAuditoria(actualizada, actualizada.programa?.valor ?? ''),
+        motivo: activo ? 'Activar ficha' : 'Desactivar ficha (borrado lógico)',
+      });
+
+      return this.aRespuesta(actualizada);
+    }, PRISMA_TRANSACTION_OPTIONS);
+  }
+
+  private normalizarNumeroFicha(valor: string): string {
+    const numero = (valor ?? '').trim();
+    if (!numero) throw new BadRequestException('El código de ficha es obligatorio.');
+    if (!NUMERO_FICHA_REGEX.test(numero)) throw new BadRequestException('El código de ficha debe ser numérico.');
+    if (numero.length > 20) throw new BadRequestException('El código de ficha no puede superar 20 dígitos.');
+    return numero;
+  }
+
+  private async asegurarNumeroDisponible(
+    tx: Prisma.TransactionClient,
+    numeroFicha: string,
+    excluirId: string | null,
+  ): Promise<void> {
+    const existente = await tx.ficha.findUnique({ where: { numeroFicha } });
+    if (existente && existente.id !== excluirId) {
+      throw new ConflictException(`Ya existe una ficha con el código ${numeroFicha}.`);
+    }
+  }
+
+  private async obtenerCatalogo(
+    tx: Prisma.TransactionClient,
+    id: string,
+    categoria: string,
+    mensaje: string,
+  ) {
+    const catalogo = await tx.catalogo.findFirst({ where: { id, categoria, activo: true } });
+    if (!catalogo) throw new BadRequestException(mensaje);
+    return catalogo;
+  }
+
+  private datosAuditoria(ficha: Record<string, unknown>, programa: string): Record<string, unknown> {
+    return {
+      id: ficha.id,
+      numeroFicha: ficha.numeroFicha,
+      programaId: ficha.programaId,
+      jornadaId: ficha.jornadaId,
+      modalidadId: ficha.modalidadId,
+      nivelFormacionId: ficha.nivelFormacionId,
+      instructorResponsable: ficha.instructorResponsable ?? null,
+      activo: ficha.activo ?? true,
+      programa,
+      createdAt: ficha.createdAt ?? null,
+      updatedAt: ficha.updatedAt ?? null,
+    };
+  }
+
+  private aRespuesta(f: {
+    id: string;
+    numeroFicha: string;
+    programaId: string;
+    jornadaId: string;
+    modalidadId: string;
+    nivelFormacionId: string;
+    instructorResponsable: string | null;
+    activo: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+    programa?: { valor: string } | null;
+    jornada?: { valor: string } | null;
+    modalidad?: { valor: string } | null;
+    nivelFormacion?: { valor: string } | null;
+    _count?: { formaciones: number };
+  }) {
+    return {
+      id: f.id,
+      numeroFicha: f.numeroFicha,
+      programaId: f.programaId,
+      jornadaId: f.jornadaId,
+      modalidadId: f.modalidadId,
+      nivelFormacionId: f.nivelFormacionId,
+      instructorResponsable: f.instructorResponsable ?? null,
+      activo: f.activo,
+      createdAt: f.createdAt.toISOString(),
+      updatedAt: f.updatedAt.toISOString(),
+      programa: f.programa?.valor ?? null,
+      jornada: f.jornada?.valor ?? null,
+      modalidad: f.modalidad?.valor ?? null,
+      nivelFormacion: f.nivelFormacion?.valor ?? null,
+      totalAprendices: f._count?.formaciones ?? 0,
+    };
   }
 }

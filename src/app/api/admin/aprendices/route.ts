@@ -108,6 +108,7 @@ export async function GET(req: NextRequest) {
           (
             SELECT COUNT(*)::int
             FROM "fichas"
+            WHERE "activo" = true
           ) AS total_fichas
       `,
     ]);
@@ -128,20 +129,19 @@ export async function GET(req: NextRequest) {
       return {
         id: ap.id,
         documento: ap.numeroDocumento,
-        tipoDocumento: ap.tipoDocumento?.valor?.split(" - ")[0] || "CC",
-        tipoDocumentoCompleto:
-          ap.tipoDocumento?.valor || "Cédula de Ciudadanía",
+        tipoDocumento: ap.tipoDocumento?.valor?.split(" - ")[0] ?? null,
+        tipoDocumentoCompleto: ap.tipoDocumento?.valor ?? null,
         nombreCompleto: ap.nombreCompleto,
         correo: ap.correoPersonal,
         correoInstitucional: ap.correoInstitucional,
-        telefono: ap.telefono || "No registrado",
-        sexo: ap.sexo?.valor || "No especificado",
-        ficha: ficha?.numeroFicha || "Sin Ficha",
-        programa: ficha?.programa?.valor || "Sin Programa",
-        jornada: ficha?.jornada?.valor || "Diurna",
-        instructor: ficha?.instructorResponsable || "No asignado",
-        estadoCaracterizacion: ultimaCaract?.estado || "pendiente",
-        radicado: ultimaCaract?.radicado || null,
+        telefono: ap.telefono ?? null,
+        sexo: ap.sexo?.valor ?? null,
+        ficha: ficha?.numeroFicha ?? null,
+        programa: ficha?.programa?.valor ?? null,
+        jornada: ficha?.jornada?.valor ?? null,
+        instructor: ficha?.instructorResponsable ?? null,
+        estadoCaracterizacion: ultimaCaract?.estado ?? null,
+        radicado: ultimaCaract?.radicado ?? null,
         fechaCreacion: ap.createdAt.toISOString(),
       };
     });
