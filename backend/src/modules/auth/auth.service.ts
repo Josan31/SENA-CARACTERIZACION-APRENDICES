@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -185,46 +186,109 @@ export class AuthService {
     payload: JwtPayload,
     dto: EditarPerfilDto,
   ): Promise<AuthUserDto> {
+    // El id SIEMPRE sale de la sesión; nunca del cuerpo. Si el cuerpo trae un
+    // id distinto al de la sesión, se responde 403 sin tocar nada.
+    if (dto.id !== undefined && dto.id !== null && String(dto.id).trim() !== '') {
+      if (String(dto.id).trim() !== payload.sub) {
+        throw new ForbiddenException(
+          'No puedes editar el perfil de otra persona.',
+        );
+      }
+    }
+
     const nombre = dto.nombre?.trim();
     if (nombre !== undefined && nombre.length < 2) {
       throw new BadRequestException('El nombre debe tener al menos 2 caracteres.');
     }
 
     if (payload.tipo === 'funcionario') {
-      const usuario = await this.prisma.usuario.findFirst({
-        where: { id: payload.sub, deletedAt: null, activo: true },
-      });
-      if (!usuario) throw new UnauthorizedException('No se pudo validar tu sesión.');
+      return this.editarPerfilFuncionario(payload, dto, nombre);
+    }
+    // El aprendiz NO puede cambiar su nombre por sí mismo (solo administrador).
+    return this.editarPerfilAprendiz(payload, dto);
+  }
 
-      const data: { nombre?: string; telefono?: string | null } = {};
-      if (nombre !== undefined) data.nombre = nombre;
-      if (dto.telefono !== undefined) data.telefono = dto.telefono.trim() || null;
+  /**
+   * Compara dos valores sencillos para detectar cambios reales.
+   */
+  private valorIgual(a: unknown, b: unknown): boolean {
+    if (a === b) return true;
+    if (a === null || a === undefined) return b === null || b === undefined || b === '';
+    if (b === null || b === undefined) return a === null || a === undefined || a === '';
+    if (a instanceof Date || b instanceof Date) {
+      const ta = a instanceof Date ? a.getTime() : new Date(String(a)).getTime();
+      const tb = b instanceof Date ? b.getTime() : new Date(String(b)).getTime();
+      return ta === tb;
+    }
+    if (typeof a === 'string' && typeof b === 'string') return a.trim() === b.trim();
+    return String(a) === String(b);
+  }
 
-      return this.prisma.$transaction(async (tx) => {
-        const anterior = { ...usuario };
-        const actualizado = await tx.usuario.update({ where: { id: usuario.id }, data });
-        await this.auditoria.registrar(tx, {
-          entidad: ENTIDADES_AUDITORIA.USUARIO,
-          entidadId: usuario.id,
-          accion: ACCIONES_AUDITORIA.ACTUALIZAR,
-          datosAnteriores: anterior,
-          datosNuevos: actualizado,
-        });
+  /**
+   * Usuario administrativo: edita SU propio nombre y telefono.
+   * No editables por si mismo: correo (login), rol, documento, tipo, activo...
+   */
+  private async editarPerfilFuncionario(
+    payload: JwtPayload,
+    dto: EditarPerfilDto,
+    nombre?: string,
+  ): Promise<AuthUserDto> {
+    const usuario = await this.prisma.usuario.findFirst({
+      where: { id: payload.sub, deletedAt: null, activo: true },
+    });
+    if (!usuario) throw new UnauthorizedException('No se pudo validar tu sesión.');
 
-        return {
-          id: actualizado.id,
-          nombre: actualizado.nombre,
-          correo: actualizado.correo,
-          rol: actualizado.rol,
-          tipo: 'funcionario',
-          telefono: actualizado.telefono,
-          tipoDocumento: payload.tipoDocumento || 'CC',
-          centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
-          debeRestablecerPassword: actualizado.debeRestablecerPassword,
-        };
-      }, PRISMA_TRANSACTION_OPTIONS);
+    const data: { nombre?: string; telefono?: string | null } = {};
+    if (nombre !== undefined && !this.valorIgual(usuario.nombre, nombre)) data.nombre = nombre;
+    if (dto.telefono !== undefined) {
+      const telefono = dto.telefono.trim() || null;
+      if (!this.valorIgual(usuario.telefono, telefono)) data.telefono = telefono;
     }
 
+    const responder = (u: typeof usuario): AuthUserDto => ({
+      id: u.id,
+      nombre: u.nombre,
+      correo: u.correo,
+      rol: u.rol,
+      tipo: 'funcionario',
+      telefono: u.telefono,
+      tipoDocumento: payload.tipoDocumento || 'CC',
+      centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+      debeRestablecerPassword: u.debeRestablecerPassword,
+    });
+
+    // Si no cambio nada: no escribimos y no registramos evento.
+    if (Object.keys(data).length === 0) return responder(usuario);
+
+    const camposModificados = Object.keys(data);
+
+    return this.prisma.$transaction(async (tx) => {
+      const anterior = { ...usuario };
+      const actualizado = await tx.usuario.update({ where: { id: usuario.id }, data });
+      await this.auditoria.registrar(tx, {
+        entidad: ENTIDADES_AUDITORIA.USUARIO,
+        entidadId: usuario.id,
+        accion: ACCIONES_AUDITORIA.ACTUALIZAR,
+        datosAnteriores: anterior,
+        datosNuevos: actualizado,
+        camposModificados,
+        motivo: `${actualizado.nombre} actualizó su perfil`,
+      });
+      return responder(actualizado);
+    }, PRISMA_TRANSACTION_OPTIONS);
+  }
+
+  /**
+   * Aprendiz: edita SU propia informacion.
+   * Editables: nombre, telefono, correo de contacto, contacto de emergencia,
+   * fecha de nacimiento y datos de residencia (Localizacion de la
+   * caracterizacion activa). NO editables por si mismo: documento, tipo de
+   * documento, rol, correo institucional, ficha, programa.
+   */
+  private async editarPerfilAprendiz(
+    payload: JwtPayload,
+    dto: EditarPerfilDto,
+  ): Promise<AuthUserDto> {
     const aprendiz = await this.prisma.aprendiz.findFirst({
       where: {
         deletedAt: null,
@@ -240,39 +304,169 @@ export class AuthService {
     const data: {
       nombreCompleto?: string;
       telefono?: string | null;
+      correoPersonal?: string;
       contactoEmergenciaNombre?: string | null;
       contactoEmergenciaTelefono?: string | null;
+      contactoEmergenciaParentescoId?: string | null;
+      fechaNacimiento?: Date;
     } = {};
-    if (nombre !== undefined) data.nombreCompleto = nombre;
-    if (dto.telefono !== undefined) data.telefono = dto.telefono.trim() || null;
-    if (dto.contactoNombre !== undefined) data.contactoEmergenciaNombre = dto.contactoNombre.trim() || null;
-    if (dto.contactoTelefono !== undefined) data.contactoEmergenciaTelefono = dto.contactoTelefono.trim() || null;
+
+    if (dto.telefono !== undefined) {
+      const telefono = dto.telefono.trim() || null;
+      if (!this.valorIgual(aprendiz.telefono, telefono)) data.telefono = telefono;
+    }
+    if (dto.correoPersonal !== undefined) {
+      const correo = dto.correoPersonal.trim();
+      if (correo.length > 0 && !this.valorIgual(aprendiz.correoPersonal, correo)) {
+        data.correoPersonal = correo;
+      }
+    }
+    if (dto.contactoNombre !== undefined) {
+      const v = dto.contactoNombre.trim() || null;
+      if (!this.valorIgual(aprendiz.contactoEmergenciaNombre, v)) data.contactoEmergenciaNombre = v;
+    }
+    if (dto.contactoTelefono !== undefined) {
+      const v = dto.contactoTelefono.trim() || null;
+      if (!this.valorIgual(aprendiz.contactoEmergenciaTelefono, v)) data.contactoEmergenciaTelefono = v;
+    }
+    if (dto.contactoParentescoId !== undefined) {
+      const v = dto.contactoParentescoId.trim() || null;
+      if (!this.valorIgual(aprendiz.contactoEmergenciaParentescoId, v)) {
+        data.contactoEmergenciaParentescoId = v;
+      }
+    }
+    if (dto.fechaNacimiento !== undefined) {
+      const fecha = new Date(dto.fechaNacimiento);
+      if (!isNaN(fecha.getTime()) && !this.valorIgual(aprendiz.fechaNacimiento, fecha)) {
+        data.fechaNacimiento = fecha;
+      }
+    }
+
+    const residenciaSolicitada =
+      dto.direccion !== undefined ||
+      dto.ciudadId !== undefined ||
+      dto.barrioId !== undefined ||
+      dto.estratoId !== undefined ||
+      dto.zonaId !== undefined ||
+      dto.tenenciaViviendaId !== undefined ||
+      dto.medioTransporteId !== undefined;
 
     return this.prisma.$transaction(async (tx) => {
-      const anterior = { ...aprendiz };
-      const actualizado = await tx.aprendiz.update({ where: { id: aprendiz.id }, data });
-      await this.auditoria.registrar(tx, {
-        entidad: ENTIDADES_AUDITORIA.APRENDIZ,
-        entidadId: aprendiz.id,
-        accion: ACCIONES_AUDITORIA.ACTUALIZAR,
-        datosAnteriores: anterior,
-        datosNuevos: actualizado,
-      });
+      const anteriorAprendiz = { ...aprendiz };
 
-      return {
-        id: actualizado.id,
-        nombre: actualizado.nombreCompleto,
-        correo: actualizado.correoInstitucional || actualizado.correoPersonal,
-        rol: 'aprendiz',
-        tipo: 'aprendiz',
-        tipoDocumento: aprendiz.tipoDocumentoId,
-        numeroDocumento: actualizado.numeroDocumento,
-        telefono: actualizado.telefono,
-        contactoEmergenciaNombre: actualizado.contactoEmergenciaNombre,
-        contactoEmergenciaTelefono: actualizado.contactoEmergenciaTelefono,
-        centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
-      };
+      let caracterizacionActual: { id: string } | null = null;
+      let localizacionAnterior: Record<string, unknown> | null = null;
+      const datosLocalizacion: Record<string, string | null> = {};
+      let hayCambioLocalizacion = false;
+
+      if (residenciaSolicitada) {
+        caracterizacionActual = await tx.caracterizacion.findFirst({
+          where: { aprendizId: aprendiz.id },
+          orderBy: { version: 'desc' },
+          select: { id: true },
+        });
+
+        if (caracterizacionActual) {
+          const loc = await tx.localizacion.findFirst({
+            where: { caracterizacionId: caracterizacionActual.id },
+          });
+          if (loc) {
+            localizacionAnterior = { ...loc };
+            const mapa: Array<[string, string]> = [
+              ['direccion', 'direccion'],
+              ['ciudadId', 'ciudadId'],
+              ['barrioId', 'barrioId'],
+              ['estratoId', 'estratoId'],
+              ['zonaId', 'zonaId'],
+              ['tenenciaViviendaId', 'tenenciaViviendaId'],
+              ['medioTransporteId', 'medioTransporteId'],
+            ];
+            for (const [claveDto, claveModelo] of mapa) {
+              const valor = (dto as Record<string, unknown>)[claveDto];
+              if (valor === undefined) continue;
+              const nuevo = typeof valor === 'string' ? (valor.trim() || null) : null;
+              if (claveModelo === 'direccion' && (nuevo === null || nuevo === '')) continue;
+              const actual = (loc as Record<string, unknown>)[claveModelo];
+              if (!this.valorIgual(actual, nuevo)) {
+                datosLocalizacion[claveModelo] = nuevo;
+                hayCambioLocalizacion = true;
+              }
+            }
+          }
+        }
+      }
+
+      const hayCambioAprendiz = Object.keys(data).length > 0;
+
+      // No-op: si no cambio nada, no escribimos ni registramos evento.
+      if (!hayCambioAprendiz && !hayCambioLocalizacion) {
+        return this.responderAprendiz(aprendiz, payload);
+      }
+
+      let actualizado = aprendiz;
+      if (hayCambioAprendiz) {
+        actualizado = await tx.aprendiz.update({ where: { id: aprendiz.id }, data });
+      }
+
+      if (hayCambioAprendiz) {
+        await this.auditoria.registrar(tx, {
+          entidad: ENTIDADES_AUDITORIA.APRENDIZ,
+          entidadId: aprendiz.id,
+          accion: ACCIONES_AUDITORIA.ACTUALIZAR,
+          datosAnteriores: anteriorAprendiz,
+          datosNuevos: actualizado,
+          camposModificados: Object.keys(data),
+          motivo: `${actualizado.nombreCompleto} actualizó su perfil`,
+        });
+      }
+
+      if (hayCambioLocalizacion && caracterizacionActual && localizacionAnterior) {
+        const locActualizada = await tx.localizacion.update({
+          where: { id: (localizacionAnterior as { id: string }).id },
+          data: datosLocalizacion,
+        });
+        await this.auditoria.registrar(tx, {
+          entidad: ENTIDADES_AUDITORIA.LOCALIZACION,
+          entidadId: (localizacionAnterior as { id: string }).id,
+          accion: ACCIONES_AUDITORIA.ACTUALIZAR,
+          datosAnteriores: localizacionAnterior,
+          datosNuevos: locActualizada,
+          camposModificados: Object.keys(datosLocalizacion),
+          motivo: `${actualizado.nombreCompleto} actualizó su residencia`,
+        });
+      }
+
+      return this.responderAprendiz(actualizado, payload);
     }, PRISMA_TRANSACTION_OPTIONS);
+  }
+
+  private responderAprendiz(
+    aprendiz: {
+      id: string;
+      nombreCompleto: string;
+      correoPersonal: string;
+      correoInstitucional: string | null;
+      numeroDocumento: string;
+      telefono: string | null;
+      contactoEmergenciaNombre: string | null;
+      contactoEmergenciaTelefono: string | null;
+      tipoDocumentoId: string;
+    },
+    payload: JwtPayload,
+  ): AuthUserDto {
+    return {
+      id: aprendiz.id,
+      nombre: aprendiz.nombreCompleto,
+      correo: aprendiz.correoInstitucional || aprendiz.correoPersonal,
+      rol: 'aprendiz',
+      tipo: 'aprendiz',
+      tipoDocumento: aprendiz.tipoDocumentoId || payload.tipoDocumento || 'CC',
+      numeroDocumento: aprendiz.numeroDocumento,
+      telefono: aprendiz.telefono,
+      contactoEmergenciaNombre: aprendiz.contactoEmergenciaNombre,
+      contactoEmergenciaTelefono: aprendiz.contactoEmergenciaTelefono,
+      centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+    };
   }
 
   async cambiarPassword(

@@ -119,7 +119,11 @@ export async function fetchCaracterizacionSWR(
       const resBackend = await obtenerMiCaracterizacion();
       if (resBackend && resBackend.aprendiz) {
         guardarEnCache(resBackend, user?.numeroDocumento);
-        await sincronizarRespuestasConStore(resBackend);
+
+        // Sincronizar el borrador local NUNCA debe bloquear la carga ni romperla.
+        void sincronizarRespuestasConStore(resBackend).catch((err) => {
+          console.warn('No se pudo sincronizar el borrador local:', err);
+        });
 
         if (typeof window !== 'undefined') {
           window.dispatchEvent(
@@ -134,15 +138,19 @@ export async function fetchCaracterizacionSWR(
         return resBackend;
       }
       return cached;
-    } catch (err) {
-      console.warn('Fallo revalidación SWR en segundo plano, usando caché:', err);
-      return cached;
     } finally {
       pendingPromise = null;
     }
   })();
 
-  return cached || (await pendingPromise);
+  // Si hay caché, resolvemos al instante y revalidamos en segundo plano.
+  if (cached) {
+    void pendingPromise.catch(() => {});
+    return cached;
+  }
+
+  // Sin caché: propagar el error para que la pantalla muestre mensaje + reintentar.
+  return await pendingPromise;
 }
 
 /**

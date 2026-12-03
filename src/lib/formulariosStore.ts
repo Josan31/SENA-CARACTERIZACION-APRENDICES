@@ -897,6 +897,7 @@ export async function saveRespuestasModulo(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
+      signal: AbortSignal.timeout(4000),
     });
     return res.ok;
   } catch (err) {

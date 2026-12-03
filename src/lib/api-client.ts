@@ -47,13 +47,18 @@ async function request<T>(
   }
 
   let response: Response;
+  const timeoutController = options.signal ? null : new AbortController();
+  const timeoutId = timeoutController ? setTimeout(() => timeoutController.abort(), 15000) : null;
   try {
     response = await fetch(url, {
       ...options,
       headers,
+      signal: options.signal ?? timeoutController?.signal,
     });
   } catch {
     throw new ApiClientError(503, GENERIC_ERROR_MESSAGE, null, null);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 
   const isJson = response.headers

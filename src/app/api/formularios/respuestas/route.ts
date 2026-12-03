@@ -83,17 +83,7 @@ export async function POST(req: NextRequest) {
 
     await writeRespuestasData(current);
 
-    // Intentar reenviar al backend NestJS si está disponible
-    try {
-      const nestUrl = process.env.BACKEND_API_URL || "http://localhost:4000/api/v1";
-      fetch(`${nestUrl}/caracterizaciones/respuestas`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(record),
-      }).catch(() => {});
-    } catch {
-      // Silencioso
-    }
+
 
     return NextResponse.json({
       success: true,

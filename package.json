@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3001",
+    "dev": "concurrently -n FRONT,BACK -c blue,green --no-color --kill-others-on-fail \"npm run dev:front\" \"npm run dev:back\"",
+    "dev:front": "next dev -p 3001",
+    "dev:back": "npm --prefix backend run start:dev",
     "dev:backend": "npm --prefix backend run start:dev",
     "db:studio": "npm --prefix backend run db:studio",
     "db:seed": "npm --prefix backend run prisma:seed",
@@ -37,6 +39,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "concurrently": "^10.1.0",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4",

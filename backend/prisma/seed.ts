@@ -5,13 +5,22 @@
  *   cd backend && npx prisma migrate dev          # 1) aplica las 2 migraciones
  *   cd backend && npx tsx prisma/seed.ts          # 2) siembra catálogos y demos
  *
+ * NO se ejecuta automáticamente en producción (aborta si NODE_ENV=production).
+ * No crea credenciales de ejemplo: el primer administrador se lee SOLO desde
+ * variables de entorno y falla con error claro si faltan (sin valores por defecto):
+ *   ADMIN_EMAIL      correo del administrador (login)
+ *   ADMIN_DOCUMENT   documento del administrador (obligatorio; no se persiste:
+ *                    `usuarios` no tiene columna de documento; no se toca la BD)
+ *   ADMIN_PASSWORD   contraseña en claro en env; en BD solo se guarda hash bcrypt
+ *
  * Contenido:
  *   1. Catálogos tomados de las `opciones` del gestor actual
  *      (src/data/formularios_preguntas.json) con categorías snake_case,
  *      más los catálogos que el schema exige y que hoy no tienen preguntas.
  *   2. 6 aprendices ficticios con ficha, formación, caracterización (v1),
  *      satélites 1:1 ligados a caracterizacion_id y aceptación de política.
- *   3. 2 usuarios SENA ficticios (password SOLO como hash bcrypt).
+ *   3. Primer administrador (correo/documento/contraseña SOLO desde env;
+ *      password SOLO como hash bcrypt; sin usuarios ni contraseñas de ejemplo).
  * La pregunta de prueba del gestor (esPersonalizada, "Aberlardo o cepeda")
  * se DESCARTA: no tiene datos en el seed (decisión 4 del responsable BD).
  */
@@ -451,70 +460,64 @@ async function crearAprendizDemo(
   }
 }
 
+/**
+ * Lee una variable de entorno obligatoria. Falla con error claro si falta o
+ * está vacía. NUNCA usa valores por defecto ni imprime el valor.
+ */
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (value === undefined || value.trim() === '') {
+    throw new Error(
+      `Falta la variable de entorno obligatoria ${name}. ` +
+        `Defínela en backend/.env (nunca en producción) antes de ejecutar el seed. ` +
+        `No hay valores por defecto.`,
+    );
+  }
+  return value;
+}
+
+/**
+ * Crea/actualiza el PRIMER ADMINISTRADOR leyendo correo, documento y contraseña
+ * SOLO desde entorno: ADMIN_EMAIL, ADMIN_DOCUMENT, ADMIN_PASSWORD.
+ * Sin valores por defecto; falla con error claro si falta alguna.
+ * La contraseña en claro solo viene de env; en BD se guarda únicamente hash bcrypt.
+ * NOTA: `usuarios` no tiene columna de documento; ADMIN_DOCUMENT es obligatoria
+ * y se valida, pero no se persiste (no se toca el schema ni la base de datos).
+ */
+async function crearPrimerAdministrador(): Promise<void> {
+  const correo = requireEnv('ADMIN_EMAIL').trim().toLowerCase();
+  requireEnv('ADMIN_DOCUMENT'); // obligatoria; no se persiste (sin columna en `usuarios`); no se imprime
+  const password = requireEnv('ADMIN_PASSWORD');
+
+  const nombre = (process.env.ADMIN_NAME ?? '').trim() || 'Administrador';
+  const passwordHash = hashPassword(password);
+
+  await prisma.usuario.upsert({
+    where: { correo },
+    update: {
+      password: passwordHash,
+      rol: 'admin',
+      activo: true,
+    },
+    create: {
+      nombre,
+      correo,
+      password: passwordHash,
+      rol: 'admin',
+      activo: true,
+    },
+  });
+
+  console.log('>> Primer administrador listo (correo/documento/contraseña desde env; hash bcrypt).');
+}
+
 async function main() {
   console.log('>> Seed SCRUM-52 (datos exclusivamente ficticios)');
 
-  const demoPassword = process.env.SEED_DEMO_PASSWORD;
-  if (!demoPassword) {
-    throw new Error(
-      'Define SEED_DEMO_PASSWORD en backend/.env antes de ejecutar el seed.',
-    );
-  }
+  await crearPrimerAdministrador();
 
   const mapa = await asegurarCatalogos();
   console.log(`>> Catálogos listos: ${mapa.size} valores`);
-
-  // Usuarios SENA ficticios (password solo como hash bcrypt)
-  // Administrador principal del sistema (SENA)
-  await prisma.usuario.upsert({
-    where: { correo: 'admin@sena.edu.co' },
-    update: {
-      password: hashPassword(demoPassword),
-      rol: 'admin',
-      activo: true,
-    },
-    create: {
-      nombre: 'Carlos Alberto Restrepo (Administrador)',
-      correo: 'admin@sena.edu.co',
-      password: hashPassword(demoPassword),
-      rol: 'admin',
-      activo: true,
-    },
-  });
-
-  // Administrador demo alternativo
-  await prisma.usuario.upsert({
-    where: { correo: 'admin.demo@ejemplo.com' },
-    update: {
-      password: hashPassword(demoPassword),
-      rol: 'admin',
-      activo: true,
-    },
-    create: {
-      nombre: 'Admin Demo (ficticio)',
-      correo: 'admin.demo@ejemplo.com',
-      password: hashPassword(demoPassword),
-      rol: 'admin',
-      activo: true,
-    },
-  });
-
-  // Líder de Bienestar al Aprendiz
-  await prisma.usuario.upsert({
-    where: { correo: 'lider.demo@ejemplo.com' },
-    update: {
-      password: hashPassword(demoPassword),
-      rol: 'lider_bienestar',
-      activo: true,
-    },
-    create: {
-      nombre: 'Líder Bienestar Demo (ficticio)',
-      correo: 'lider.demo@ejemplo.com',
-      password: hashPassword(demoPassword),
-      rol: 'lider_bienestar',
-      activo: true,
-    },
-  });
 
   for (const a of APRENDICES_DEMO) {
     await prisma.$transaction(async (tx) => {
@@ -540,6 +543,15 @@ async function main() {
     usuarios: await prisma.usuario.count(),
   };
   console.log('>> Seed terminado:', conteo);
+}
+
+// Seguridad: NUNCA se ejecuta automáticamente en producción.
+if (process.env.NODE_ENV === 'production') {
+  console.error(
+    '>> Seed deshabilitado en producción (NODE_ENV=production). ' +
+      'No se ejecuta automáticamente ni crea credenciales. Abortado.',
+  );
+  process.exit(1);
 }
 
 main()

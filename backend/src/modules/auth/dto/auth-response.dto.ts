@@ -4,7 +4,7 @@ export class AuthUserDto {
   @ApiProperty({ description: 'ID único del usuario', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' })
   id: string;
 
-  @ApiProperty({ description: 'Nombre completo', example: 'Carlos Alberto Restrepo' })
+  @ApiProperty({ description: 'Nombre completo', example: 'Nombre Apellido' })
   nombre: string;
 
   @ApiProperty({ description: 'Correo electrónico', example: 'carestrepo@sena.edu.co' })
@@ -33,6 +33,12 @@ export class AuthUserDto {
 
   @ApiPropertyOptional({ description: 'Centro de formación', example: 'Centro de Teleinformática y Producción Industrial - Cauca' })
   centro?: string;
+
+  @ApiPropertyOptional({ description: 'Nombre de la persona de contacto' })
+  contactoEmergenciaNombre?: string | null;
+
+  @ApiPropertyOptional({ description: 'Teléfono de la persona de contacto' })
+  contactoEmergenciaTelefono?: string | null;
 
   @ApiPropertyOptional({
     description: 'Indica si el usuario debe restablecer la contraseña',

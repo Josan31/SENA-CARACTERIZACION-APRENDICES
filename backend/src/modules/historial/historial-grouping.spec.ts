@@ -90,3 +90,47 @@ describe('HistorialService.restaurar', () => {
     expect(tx.aceptacionPolitica.delete).toHaveBeenCalled();
   });
 });
+
+
+describe('frase clara de actualización', () => {
+  it('"Didier Aragon actualizó su teléfono" como UNA fila', () => {
+    const eventos = agruparHistorial(
+      [
+        registro({
+          id: 'h-1',
+          entidad: 'Usuario',
+          accion: 'ACTUALIZAR',
+          usuarioId: 'u-1',
+          requestId: 'req-x',
+          camposModificados: ['telefono'],
+          datosAnteriores: { nombre: 'Didier Aragon', telefono: '3001112222' },
+          datosNuevos: { nombre: 'Didier Aragon', telefono: '3009998888' },
+        }),
+      ],
+      'admin',
+      new Map([['u-1', 'Didier Aragon']]),
+    );
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0].resumen).toBe('Didier Aragon actualizó su teléfono');
+  });
+
+  it('nombre + telefono juntos en una frase', () => {
+    const eventos = agruparHistorial(
+      [
+        registro({
+          entidad: 'Usuario',
+          accion: 'ACTUALIZAR',
+          usuarioId: 'u-1',
+          camposModificados: ['nombre', 'telefono'],
+          datosAnteriores: { nombre: 'Didier Aragon' },
+          datosNuevos: { nombre: 'Didier Aragon' },
+        }),
+      ],
+      'admin',
+      new Map([['u-1', 'Didier Aragon']]),
+    );
+    expect(eventos[0].resumen).toContain('actualizó');
+    expect(eventos[0].resumen).toContain('su nombre');
+    expect(eventos[0].resumen).toContain('su teléfono');
+  });
+});

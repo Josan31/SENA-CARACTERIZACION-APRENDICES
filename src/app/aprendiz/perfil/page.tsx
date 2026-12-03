@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   BookOpen,
   BriefcaseBusiness,
   CalendarDays,
-  Camera,
   Clock3,
   FileText,
   GraduationCap,
@@ -22,63 +22,39 @@ import {
   UserRound,
   UsersRound,
   Loader2,
-  AlertCircle,
   Activity,
   Award,
+  RefreshCw,
+  AlertCircle,
 } from "lucide-react";
 import { MiCaracterizacionResponse } from "@/lib/caracterizacion";
-import { getCaracterizacionCachedSync, fetchCaracterizacionSWR } from "@/lib/cacheCaracterizacion";
+import { getCaracterizacionCachedSync, fetchCaracterizacionSWR, invalidarCacheCaracterizacion } from "@/lib/cacheCaracterizacion";
 import { getUser } from "@/lib/auth";
+import { apiClient } from "@/lib/api-client";
 import { LogoutButton } from "@/components/auth/LogoutButton";
-import { ProfileEditor } from "@/components/auth/ProfileEditor";
-import { invalidarCacheCaracterizacion } from "@/lib/cacheCaracterizacion";
+import { InlineEditSection } from "@/components/profile/InlineEditSection";
 
-type InfoRowProps = {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-};
+const NO_REGISTRADO = "No registrado";
+const NOTA_ADMIN = "Para cambiarlo, contacta al administrador.";
 
-function InfoRow({ icon, label, value }: InfoRowProps) {
+function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="grid grid-cols-[22px_minmax(0,1fr)] items-start gap-3 py-2.5 sm:grid-cols-[24px_minmax(0,1fr)] sm:gap-4 border-b border-[#edf5f3] last:border-b-0">
-      <span className="mt-0.5 flex h-7 w-7 items-center justify-center rounded-lg bg-[#e8f6ef] text-[#087d4b]">
-        {icon}
-      </span>
+      <span className="mt-0.5 flex h-7 w-7 items-center justify-center rounded-lg bg-[#e8f6ef] text-[#087d4b]">{icon}</span>
       <div className="grid min-w-0 grid-cols-1 gap-1 sm:grid-cols-[minmax(115px,0.85fr)_minmax(0,1.4fr)] sm:gap-4">
         <span className="text-xs font-medium text-slate-500 sm:text-sm">{label}</span>
-        <span className="break-words text-sm font-semibold text-[#21465b]">{value}</span>
+        <span className="break-words text-sm font-semibold text-[#21465b]">{value || NO_REGISTRADO}</span>
       </div>
     </div>
   );
 }
 
-type SectionHeaderProps = {
-  icon: React.ReactNode;
-  title: string;
-};
-
-function SectionHeader({ icon, title }: SectionHeaderProps) {
+function SectionHeader({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#087d4b] text-white">
-        {icon}
-      </span>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#087d4b] text-white">{icon}</span>
       <h2 className="text-sm font-extrabold text-[#174d4b] sm:text-base">{title}</h2>
     </div>
-  );
-}
-
-function EditLabel({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b] hover:bg-emerald-50 transition-all"
-    >
-      <Pencil size={12} />
-      Editar
-    </button>
   );
 }
 
@@ -95,29 +71,54 @@ function ProfileAvatar({ nombre = "A", large = false }: { nombre?: string; large
   );
 }
 
+function siNo(v: boolean | undefined | null, vacio: string = NO_REGISTRADO): string {
+  if (v === undefined || v === null) return vacio;
+  return v ? "Sí" : "No";
+}
+
 export default function PerfilAprendizPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState("personal");
   const [data, setData] = useState<MiCaracterizacionResponse | null>(() => getCaracterizacionCachedSync());
   const [loading, setLoading] = useState(() => !getCaracterizacionCachedSync());
-  const [editando, setEditando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const cargar = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchCaracterizacionSWR((fresh) => setData(fresh));
+      if (res) setData(res);
+    } catch {
+      // mensaje claro, sin errores técnicos
+      setError("No pudimos cargar tus datos del perfil. Revisa tu conexión e inténtalo de nuevo.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let activo = true;
-    setLoading(true);
-    fetchCaracterizacionSWR((fresh) => {
-      if (activo) setData(fresh);
-    }).then((res) => {
-      if (!activo) return;
-      if (res) setData(res);
-    }).catch(() => {
-      if (!activo) return;
-    }).finally(() => {
-      if (activo) setLoading(false);
-    });
-
+    (async () => {
+      try {
+        await cargar();
+      } catch {
+        if (activo) setError("No pudimos cargar tus datos del perfil. Inténtalo de nuevo.");
+      }
+    })();
     return () => {
       activo = false;
     };
+  }, [cargar]);
+
+  const recargar = useCallback(async () => {
+    invalidarCacheCaracterizacion();
+    try {
+      const res = await fetchCaracterizacionSWR();
+      if (res) setData(res);
+    } catch {
+      /* mantener datos actuales */
+    }
   }, []);
 
   const user = getUser();
@@ -132,23 +133,30 @@ export default function PerfilAprendizPage() {
   const contactoNombre = aprendiz?.contactoEmergenciaNombre || user?.contactoEmergenciaNombre || "";
   const contactoTelefono = aprendiz?.contactoEmergenciaTelefono || user?.contactoEmergenciaTelefono || "";
 
-  const nombreMostrado = aprendiz?.nombreCompleto || user?.nombre || "No registrado";
-  const docTipo = aprendiz?.tipoDocumento?.valor || user?.tipoDocumento || "No registrado";
-  const docNum = aprendiz?.numeroDocumento || user?.numeroDocumento || "No registrado";
+  const nombreMostrado = aprendiz?.nombreCompleto || user?.nombre || NO_REGISTRADO;
+  const docTipo = aprendiz?.tipoDocumento?.valor || user?.tipoDocumento || NO_REGISTRADO;
+  const docNum = aprendiz?.numeroDocumento || user?.numeroDocumento || NO_REGISTRADO;
   const fechaNac = aprendiz?.fechaNacimiento
-    ? new Date(aprendiz.fechaNacimiento).toLocaleDateString("es-CO", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : "No registrado";
+    ? new Date(aprendiz.fechaNacimiento).toLocaleDateString("es-CO", { year: "numeric", month: "long", day: "numeric" })
+    : NO_REGISTRADO;
 
-  // Calcular edad
-  let edadTexto = "No registrado";
+  let edadTexto = NO_REGISTRADO;
   if (aprendiz?.fechaNacimiento) {
     const diff = Date.now() - new Date(aprendiz.fechaNacimiento).getTime();
-    const ageDate = new Date(diff);
-    edadTexto = `${Math.abs(ageDate.getUTCFullYear() - 1970)} años`;
+    edadTexto = `${Math.abs(new Date(diff).getUTCFullYear() - 1970)} años`;
+  }
+
+  const correoPersonal = aprendiz?.correoPersonal || user?.correo || "";
+  const correoInstitucional = aprendiz?.correoInstitucional || "";
+
+  // Guardar cambios por NestJS y refrescar sin recargar la página
+  async function patchPerfil(payload: Record<string, unknown>) {
+    await apiClient.patch("/auth/perfil", payload);
+    await recargar();
+  }
+
+  function irAFormulario() {
+    router.push("/aprendiz/formularios");
   }
 
   const tabs = [
@@ -162,18 +170,12 @@ export default function PerfilAprendizPage() {
     <main className="min-h-screen bg-[#f3faf7] px-4 py-6 sm:px-6 lg:px-8 font-primary">
       <div className="mx-auto max-w-6xl">
         <div className="mb-5 flex items-center justify-between gap-3">
-          <Link
-            href="/aprendiz"
-            className="inline-flex items-center gap-2 rounded-full border border-[#dcefe7] bg-white px-4 py-2 text-xs font-bold text-[#174d4b] shadow-sm hover:bg-slate-50 transition-all cursor-pointer"
-          >
+          <Link href="/aprendiz" className="inline-flex items-center gap-2 rounded-full border border-[#dcefe7] bg-white px-4 py-2 text-xs font-bold text-[#174d4b] shadow-sm hover:bg-slate-50 transition-all cursor-pointer">
             <ArrowLeft size={15} />
             Volver al inicio
           </Link>
-
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <span className="inline-flex items-center rounded-full border border-[#dcefe7] bg-[#edf9f3] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#087d4b]">
-              Perfil del aprendiz
-            </span>
+            <span className="inline-flex items-center rounded-full border border-[#dcefe7] bg-[#edf9f3] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#087d4b]">Perfil del aprendiz</span>
             <LogoutButton className="inline-flex items-center gap-2 rounded-full border border-[#dcefe7] bg-white px-3.5 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-50" />
           </div>
         </div>
@@ -182,92 +184,51 @@ export default function PerfilAprendizPage() {
           <header className="border-b border-[#edf4f1] bg-gradient-to-r from-[#e8f8f3] to-white px-4 py-6 sm:px-8">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-5">
-                <ProfileAvatar nombre={nombreMostrado} large />
+                <ProfileAvatar nombre={nombreMostrado === NO_REGISTRADO ? "A" : nombreMostrado} large />
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#5a9a85]">
-                      Aprendiz Matriculado
-                    </span>
+                    <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#5a9a85]">Aprendiz Matriculado</span>
                     {caracterizacion?.radicado && (
-                      <span className="rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 px-2.5 py-0.5 text-[10px] font-black">
-                        {caracterizacion.radicado}
-                      </span>
+                      <span className="rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 px-2.5 py-0.5 text-[10px] font-black">{caracterizacion.radicado}</span>
                     )}
                   </div>
-                  <h1 className="mt-1 text-xl font-black text-[#174d4b] sm:text-2xl">
-                    {nombreMostrado}
-                  </h1>
+                  <h1 className="mt-1 text-xl font-black text-[#174d4b] sm:text-2xl">{nombreMostrado}</h1>
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#4a7f6d]">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dcefe7] bg-white px-3 py-1 shadow-xs">
-                      <GraduationCap size={13} />
-                      {user?.programa || "No registrado"}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dcefe7] bg-white px-3 py-1 shadow-xs">
-                      <BookOpen size={13} />
-                      Ficha {user?.ficha || "No registrado"}
-                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dcefe7] bg-white px-3 py-1 shadow-xs"><GraduationCap size={13} />{user?.programa || NO_REGISTRADO}</span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dcefe7] bg-white px-3 py-1 shadow-xs"><BookOpen size={13} />Ficha {user?.ficha || NO_REGISTRADO}</span>
                   </div>
                 </div>
               </div>
 
-              <Link
-                href="/aprendiz/formularios"
+              <button
+                type="button"
+                onClick={irAFormulario}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-[#087d4b] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#066d42] shrink-0"
               >
                 <Pencil size={14} />
                 Actualizar Caracterización
-              </Link>
+              </button>
             </div>
           </header>
 
           <div className="px-4 py-6 sm:px-8">
-            {editando && (
-              <div className="mb-6">
-                <ProfileEditor
-                  tipo="aprendiz"
-                  nombreInicial={nombreMostrado === "No registrado" ? "" : nombreMostrado}
-                  telefonoInicial={telefonoAprendiz}
-                  contactoNombreInicial={contactoNombre}
-                  contactoTelefonoInicial={contactoTelefono}
-                  onSaved={() => {
-                    invalidarCacheCaracterizacion();
-                    setEditando(false);
-                    window.location.reload();
-                  }}
-                />
-              </div>
-            )}
             <div className="mb-5">
               <div className="flex items-center gap-3 rounded-2xl border border-[#d8f1e9] bg-gradient-to-r from-[#e8f8f3] to-[#f1fbf8] p-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#087d4b] shadow-sm">
-                  <Sprout size={24} />
-                </span>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#087d4b] shadow-sm"><Sprout size={24} /></span>
                 <div>
-                  <p className="text-sm font-bold leading-snug text-[#367d70]">
-                    “El conocimiento es la llave para un mejor futuro”
-                  </p>
-                  <p className="mt-0.5 text-xs font-semibold text-[#5d9c8c]">
-                    SENA — Regional y Centro de Formación
-                  </p>
+                  <p className="text-sm font-bold leading-snug text-[#367d70]">“El conocimiento es la llave para un mejor futuro”</p>
+                  <p className="mt-0.5 text-xs font-semibold text-[#5d9c8c]">SENA — Regional y Centro de Formación</p>
                 </div>
               </div>
             </div>
 
-            {/* Pestañas de Navegación */}
-            <nav
-              aria-label="Secciones del perfil"
-              className="flex gap-2 overflow-x-auto border-b border-[#e4f1ef] py-1"
-            >
+            <nav aria-label="Secciones del perfil" className="flex gap-2 overflow-x-auto border-b border-[#e4f1ef] py-1">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   type="button"
-                  className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold sm:text-sm transition-all cursor-pointer ${
-                    activeTab === tab.id
-                      ? "border-[#087d4b] text-[#087d4b]"
-                      : "border-transparent text-slate-400 hover:text-slate-600"
-                  }`}
+                  className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold sm:text-sm transition-all cursor-pointer ${activeTab === tab.id ? "border-[#087d4b] text-[#087d4b]" : "border-transparent text-slate-400 hover:text-slate-600"}`}
                 >
                   {tab.icon}
                   {tab.title}
@@ -280,41 +241,94 @@ export default function PerfilAprendizPage() {
                 <Loader2 className="animate-spin text-[#087d4b]" size={32} />
                 <p className="text-xs font-bold text-slate-500">Cargando datos del perfil...</p>
               </div>
+            ) : error ? (
+              <div className="flex flex-col items-center justify-center py-16 space-y-3 text-center">
+                <AlertCircle className="text-amber-500" size={32} />
+                <p className="text-sm font-bold text-slate-600">{error}</p>
+                <button
+                  type="button"
+                  onClick={() => cargar()}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#b8ead4] bg-white px-4 py-2 text-xs font-bold text-[#087d4b] hover:bg-emerald-50 transition-all"
+                >
+                  <RefreshCw size={14} />
+                  Reintentar
+                </button>
+              </div>
             ) : (
               <div className="grid gap-6 pt-6 lg:grid-cols-2">
-                {/* Columna Izquierda según Pestaña */}
+                {/* Columna izquierda */}
                 <div className="space-y-6">
                   {activeTab === "personal" && (
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<UserRound size={16} />} title="Información de Identidad" />
-                        <EditLabel onClick={() => setEditando(true)} />
+                        <button type="button" onClick={irAFormulario} className="inline-flex items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b] hover:bg-emerald-50 transition-all"><Pencil size={12} />Editar</button>
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
                         <InfoRow icon={<FileText size={15} />} label="Tipo de documento" value={docTipo} />
                         <InfoRow icon={<FileText size={15} />} label="Número de documento" value={docNum} />
                         <InfoRow icon={<CalendarDays size={15} />} label="Fecha de nacimiento" value={fechaNac} />
                         <InfoRow icon={<Clock3 size={15} />} label="Edad" value={edadTexto} />
-                        <InfoRow icon={<UsersRound size={15} />} label="Sexo biológico" value={aprendiz?.sexo?.valor || "—"} />
-                        <InfoRow icon={<Heart size={15} />} label="Estado civil" value={aprendiz?.estadoCivil?.valor || "—"} />
-                        <InfoRow icon={<Star size={15} />} label="Comunidad LGBTIQ+" value={aprendiz?.seReconoceLgbtiq ? "Sí" : "No"} />
+                        <InfoRow icon={<UsersRound size={15} />} label="Sexo biológico" value={aprendiz?.sexo?.valor || NO_REGISTRADO} />
+                        <InfoRow icon={<Heart size={15} />} label="Estado civil" value={aprendiz?.estadoCivil?.valor || NO_REGISTRADO} />
+                        <InfoRow icon={<Star size={15} />} label="Comunidad LGBTIQ+" value={siNo(aprendiz?.seReconoceLgbtiq)} />
                       </div>
+                      <p className="mt-3 text-[11px] text-slate-400">Documento, tipo de documento y rol: {NOTA_ADMIN} Los datos de identidad se ajustan desde Actualizar Caracterización.</p>
                     </section>
+                  )}
+
+                  {activeTab === "personal" && (
+                    <InlineEditSection
+                      title="Contacto de Emergencia"
+                      icon={<UsersRound size={16} />}
+                      onSave={async (v) => {
+                        await patchPerfil({
+                          contactoNombre: (v.contactoEmergenciaNombre ?? "").trim(),
+                          contactoTelefono: (v.contactoEmergenciaTelefono ?? "").trim(),
+                        });
+                      }}
+                      fields={[
+                        { name: "contactoEmergenciaNombre", label: "Nombre de acudiente", value: contactoNombre, maxLength: 150 },
+                        { name: "contactoEmergenciaTelefono", label: "Teléfono acudiente", value: contactoTelefono, type: "tel", maxLength: 30 },
+                        { name: "parentesco", label: "Parentesco", value: aprendiz?.contactoEmergenciaParentesco?.valor || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMIN },
+                      ]}
+                    />
+                  )}
+
+                  {activeTab === "contacto" && (
+                    <InlineEditSection
+                      title="Información de Contacto"
+                      icon={<Phone size={16} />}
+                      onSave={async (v) => {
+                        const payload: Record<string, unknown> = {};
+                        if (v.telefono !== undefined) payload.telefono = v.telefono.trim();
+                        if (v.correoPersonal !== undefined) payload.correoPersonal = v.correoPersonal.trim();
+                        if (v.direccion !== undefined) payload.direccion = v.direccion.trim();
+                        await patchPerfil(payload);
+                      }}
+                      fields={[
+                        { name: "correoPersonal", label: "Correo personal", value: correoPersonal, type: "email", maxLength: 100 },
+                        { name: "correoInstitucional", label: "Correo institucional", value: correoInstitucional || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMIN },
+                        { name: "telefono", label: "Teléfono de contacto", value: telefonoAprendiz, type: "tel", maxLength: 30 },
+                        { name: "direccion", label: "Dirección de residencia", value: localizacion?.direccion || "", maxLength: 200 },
+                        { name: "ciudad", label: "Ciudad / Municipio", value: localizacion?.ciudad?.valor || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMIN },
+                        { name: "estrato", label: "Estrato socioeconómico", value: localizacion?.estrato?.valor || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMIN },
+                      ]}
+                    />
                   )}
 
                   {activeTab === "contacto" && (
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
-                        <SectionHeader icon={<Phone size={16} />} title="Información de Contacto" />
-                        <EditLabel onClick={() => setEditando(true)} />
+                        <SectionHeader icon={<BriefcaseBusiness size={16} />} title="Contexto Socioeconómico" />
+                        <button type="button" onClick={irAFormulario} className="inline-flex items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b] hover:bg-emerald-50 transition-all"><Pencil size={12} />Editar</button>
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
-                        <InfoRow icon={<Mail size={15} />} label="Correo personal" value={aprendiz?.correoPersonal || user?.correo || "—"} />
-                        <InfoRow icon={<Mail size={15} />} label="Correo institucional" value={aprendiz?.correoInstitucional || "—"} />
-                        <InfoRow icon={<Phone size={15} />} label="Teléfono de contacto" value={telefonoAprendiz || "No registrado"} />
-                        <InfoRow icon={<MapPin size={15} />} label="Dirección de residencia" value={localizacion?.direccion || "—"} />
-                        <InfoRow icon={<MapPin size={15} />} label="Ciudad / Municipio" value={localizacion?.ciudad?.valor || "—"} />
-                        <InfoRow icon={<MapPin size={15} />} label="Estrato socioeconómico" value={localizacion?.estrato?.valor || "—"} />
+                        <InfoRow icon={<BriefcaseBusiness size={15} />} label="Sustento del hogar" value={socio?.sustentoPrincipal?.valor || NO_REGISTRADO} />
+                        <InfoRow icon={<Star size={15} />} label="Jefe de hogar" value={siNo(socio?.jefeHogar)} />
+                        <InfoRow icon={<FileText size={15} />} label="Rango de ingresos" value={socio?.rangoIngresos?.valor || NO_REGISTRADO} />
+                        <InfoRow icon={<FileText size={15} />} label="Fuente de ingresos" value={socio?.fuenteIngresos?.valor || NO_REGISTRADO} />
+                        <InfoRow icon={<UsersRound size={15} />} label="Grupo étnico" value={socio?.grupoEtnico?.valor || NO_REGISTRADO} />
                       </div>
                     </section>
                   )}
@@ -323,15 +337,16 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<GraduationCap size={16} />} title="Matrícula y Trayectoria" />
-                        <EditLabel onClick={() => setEditando(true)} />
+                        <button type="button" onClick={irAFormulario} className="inline-flex items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b] hover:bg-emerald-50 transition-all"><Pencil size={12} />Editar</button>
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
-                        <InfoRow icon={<BookOpen size={15} />} label="Programa SENA" value={user?.programa || "No registrado"} />
-                        <InfoRow icon={<FileText size={15} />} label="Ficha de matrícula" value={user?.ficha || "No registrado"} />
-                        <InfoRow icon={<Award size={15} />} label="Nivel formación previo" value={perfil?.nivelFormacionPrevio?.valor || "—"} />
-                        <InfoRow icon={<BriefcaseBusiness size={15} />} label="Formación previa SENA" value={perfil?.formacionPreviaSena ? "Sí" : "No"} />
-                        <InfoRow icon={<Star size={15} />} label="Motivación de ingreso" value={perfil?.motivacion?.valor || "—"} />
+                        <InfoRow icon={<BookOpen size={15} />} label="Programa SENA" value={user?.programa || NO_REGISTRADO} />
+                        <InfoRow icon={<FileText size={15} />} label="Ficha de matrícula" value={user?.ficha || NO_REGISTRADO} />
+                        <InfoRow icon={<Award size={15} />} label="Nivel formación previo" value={perfil?.nivelFormacionPrevio?.valor || NO_REGISTRADO} />
+                        <InfoRow icon={<BriefcaseBusiness size={15} />} label="Formación previa SENA" value={siNo(perfil?.formacionPreviaSena)} />
+                        <InfoRow icon={<Star size={15} />} label="Motivación de ingreso" value={perfil?.motivacion?.valor || NO_REGISTRADO} />
                       </div>
+                      <p className="mt-3 text-[11px] text-slate-400">Programa y ficha: {NOTA_ADMIN}</p>
                     </section>
                   )}
 
@@ -339,61 +354,31 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<Activity size={16} />} title="Afiliación y Sisbén" />
-                        <EditLabel onClick={() => setEditando(true)} />
+                        <button type="button" onClick={irAFormulario} className="inline-flex items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b] hover:bg-emerald-50 transition-all"><Pencil size={12} />Editar</button>
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
-                        <InfoRow icon={<Activity size={15} />} label="EPS Afiliada" value={salud?.eps?.valor || "—"} />
-                        <InfoRow icon={<Activity size={15} />} label="Régimen de salud" value={salud?.regimenSalud?.valor || "—"} />
-                        <InfoRow icon={<FileText size={15} />} label="Estado Sisbén" value={salud?.sisbenEstado?.valor || "—"} />
+                        <InfoRow icon={<Activity size={15} />} label="EPS Afiliada" value={salud?.eps?.valor || NO_REGISTRADO} />
+                        <InfoRow icon={<Activity size={15} />} label="Régimen de salud" value={salud?.regimenSalud?.valor || NO_REGISTRADO} />
+                        <InfoRow icon={<FileText size={15} />} label="Estado Sisbén" value={salud?.sisbenEstado?.valor || NO_REGISTRADO} />
                         <InfoRow icon={<FileText size={15} />} label="Grupo Sisbén" value={salud?.grupoSisben?.valor || "No aplica"} />
-                        <InfoRow icon={<Activity size={15} />} label="Discapacidad" value={salud?.presentaDiscapacidad ? (salud?.tipoDiscapacidad?.valor || "Sí") : "No"} />
+                        <InfoRow icon={<Activity size={15} />} label="Discapacidad" value={salud ? (salud.presentaDiscapacidad ? (salud.tipoDiscapacidad?.valor || "Sí") : "No") : NO_REGISTRADO} />
                       </div>
                     </section>
                   )}
                 </div>
 
-                {/* Columna Derecha según Pestaña */}
+                {/* Columna derecha */}
                 <div className="space-y-6">
-                  {activeTab === "personal" && (
-                    <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
-                      <div className="mb-3 flex items-center justify-between gap-3">
-                        <SectionHeader icon={<UsersRound size={16} />} title="Contacto de Emergencia" />
-                        <EditLabel onClick={() => setEditando(true)} />
-                      </div>
-                      <div className="divide-y divide-[#edf5f3]">
-                        <InfoRow icon={<UserRound size={15} />} label="Nombre de acudiente" value={contactoNombre || "No registrado"} />
-                        <InfoRow icon={<Phone size={15} />} label="Teléfono acudiente" value={contactoTelefono || "No registrado"} />
-                        <InfoRow icon={<Heart size={15} />} label="Parentesco" value={aprendiz?.contactoEmergenciaParentesco?.valor || "—"} />
-                      </div>
-                    </section>
-                  )}
-
-                  {activeTab === "contacto" && (
-                    <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
-                      <div className="mb-3 flex items-center justify-between gap-3">
-                        <SectionHeader icon={<BriefcaseBusiness size={16} />} title="Contexto Socioeconómico" />
-                        <EditLabel onClick={() => setEditando(true)} />
-                      </div>
-                      <div className="divide-y divide-[#edf5f3]">
-                        <InfoRow icon={<BriefcaseBusiness size={15} />} label="Sustento del hogar" value={socio?.sustentoPrincipal?.valor || "—"} />
-                        <InfoRow icon={<Star size={15} />} label="Jefe de hogar" value={socio?.jefeHogar ? "Sí" : "No"} />
-                        <InfoRow icon={<FileText size={15} />} label="Rango de ingresos" value={socio?.rangoIngresos?.valor || "—"} />
-                        <InfoRow icon={<FileText size={15} />} label="Fuente de ingresos" value={socio?.fuenteIngresos?.valor || "—"} />
-                        <InfoRow icon={<UsersRound size={15} />} label="Grupo étnico" value={socio?.grupoEtnico?.valor || "—"} />
-                      </div>
-                    </section>
-                  )}
-
                   {activeTab === "formacion" && (
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<BriefcaseBusiness size={16} />} title="Perfil Laboral Actual" />
-                        <EditLabel onClick={() => setEditando(true)} />
+                        <button type="button" onClick={irAFormulario} className="inline-flex items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b] hover:bg-emerald-50 transition-all"><Pencil size={12} />Editar</button>
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
-                        <InfoRow icon={<BriefcaseBusiness size={15} />} label="¿Trabaja actualmente?" value={perfil?.trabajaActualmente ? "Sí" : "No"} />
-                        <InfoRow icon={<ShieldCheck size={15} />} label="Estado caracterización" value={caracterizacion?.estado === "completa" ? "Al día (Vigente)" : "Pendiente"} />
-                        <InfoRow icon={<FileText size={15} />} label="Versión de registro" value={caracterizacion ? `Versión ${caracterizacion.version}` : "—"} />
+                        <InfoRow icon={<BriefcaseBusiness size={15} />} label="¿Trabaja actualmente?" value={siNo(perfil?.trabajaActualmente)} />
+                        <InfoRow icon={<ShieldCheck size={15} />} label="Estado caracterización" value={caracterizacion?.estado === "completa" ? "Al día (Vigente)" : (caracterizacion ? "Pendiente" : NO_REGISTRADO)} />
+                        <InfoRow icon={<FileText size={15} />} label="Versión de registro" value={caracterizacion ? `Versión ${caracterizacion.version}` : NO_REGISTRADO} />
                       </div>
                     </section>
                   )}
@@ -402,13 +387,30 @@ export default function PerfilAprendizPage() {
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<ShieldCheck size={16} />} title="Vacunación COVID-19" />
-                        <EditLabel onClick={() => setEditando(true)} />
+                        <button type="button" onClick={irAFormulario} className="inline-flex items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b] hover:bg-emerald-50 transition-all"><Pencil size={12} />Editar</button>
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
-                        <InfoRow icon={<ShieldCheck size={15} />} label="¿Vacunado?" value={covid?.vacunado ? "Sí" : "No"} />
+                        <InfoRow icon={<ShieldCheck size={15} />} label="¿Vacunado?" value={covid ? siNo(covid.vacunado) : NO_REGISTRADO} />
                         <InfoRow icon={<Activity size={15} />} label="Biológico / Vacuna" value={covid?.vacuna?.valor || "No aplica"} />
-                        <InfoRow icon={<FileText size={15} />} label="Número de dosis" value={covid?.dosis != null ? `${covid.dosis} dosis` : "—"} />
-                        <InfoRow icon={<ShieldCheck size={15} />} label="Esquema completo" value={covid?.esquemaCompleto ? "Sí" : "No"} />
+                        <InfoRow icon={<FileText size={15} />} label="Número de dosis" value={covid?.dosis != null ? `${covid.dosis} dosis` : NO_REGISTRADO} />
+                        <InfoRow icon={<ShieldCheck size={15} />} label="Esquema completo" value={covid ? siNo(covid.esquemaCompleto) : NO_REGISTRADO} />
+                      </div>
+                    </section>
+                  )}
+
+                  {activeTab === "personal" && !caracterizacion && (
+                    <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
+                      <SectionHeader icon={<CalendarDays size={16} />} title="Caracterización" />
+                      <p className="mt-3 text-sm text-slate-500">Aún no tienes una caracterización registrada.</p>
+                      <button type="button" onClick={irAFormulario} className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#087d4b] px-4 py-2 text-xs font-bold text-white hover:bg-[#066d42] transition-all"><Pencil size={14} />Actualizar Caracterización</button>
+                    </section>
+                  )}
+
+                  {activeTab === "personal" && (
+                    <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
+                      <SectionHeader icon={<Clock3 size={16} />} title="Otros datos" />
+                      <div className="divide-y divide-[#edf5f3]">
+                        <InfoRow icon={<Heart size={15} />} label="Rol" value="Aprendiz" />
                       </div>
                     </section>
                   )}

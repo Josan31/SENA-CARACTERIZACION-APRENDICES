@@ -191,6 +191,39 @@ function verboAccion(accion: string): string {
   return 'registró';
 }
 
+const CAMPOS_ACTUALIZACION_LABELS: Record<string, string> = {
+  nombre: 'su nombre',
+  nombreCompleto: 'su nombre',
+  telefono: 'su teléfono',
+  correo: 'su correo',
+  correoPersonal: 'su correo de contacto',
+  correoInstitucional: 'su correo institucional',
+  contactoEmergenciaNombre: 'su contacto de emergencia',
+  contactoEmergenciaTelefono: 'el teléfono de su contacto de emergencia',
+  contactoEmergenciaParentescoId: 'el parentesco de su contacto de emergencia',
+  fechaNacimiento: 'su fecha de nacimiento',
+  direccion: 'su dirección',
+  ciudadId: 'su ciudad',
+  barrioId: 'su barrio',
+  estratoId: 'su estrato',
+  zonaId: 'su zona',
+  tenenciaViviendaId: 'la tenencia de su vivienda',
+  medioTransporteId: 'su medio de transporte',
+  fecha: 'la fecha',
+  numPersonasHogar: 'su hogar',
+  numHijos: 'sus hijos',
+};
+
+function fraseCamposActualizados(campos: string[]): string {
+  const etiquetas = [...new Set(campos)]
+    .filter((c) => !['updatedAt', 'id', 'createdAt'].includes(c))
+    .map((c) => CAMPOS_ACTUALIZACION_LABELS[c] ?? 'su información');
+  if (etiquetas.length === 0) return 'su información';
+  const unicas = [...new Set(etiquetas)];
+  if (unicas.length === 1) return unicas[0];
+  return `${unicas.slice(0, -1).join(', ')} y ${unicas[unicas.length - 1]}`;
+}
+
 function construirResumen(
   registroPrincipal: HistorialCambio,
   grupo: HistorialCambio[],
@@ -219,6 +252,11 @@ function construirResumen(
       ].filter(Boolean).join(' ');
       return `${actor} ${partes}`;
     }
+  }
+
+  if (registroPrincipal.accion === ACCIONES_AUDITORIA.ACTUALIZAR) {
+    const campos = [...new Set(grupo.flatMap((r) => r.camposModificados ?? []))];
+    return `${actor} actualizó ${fraseCamposActualizados(campos)}`;
   }
 
   const articulo =

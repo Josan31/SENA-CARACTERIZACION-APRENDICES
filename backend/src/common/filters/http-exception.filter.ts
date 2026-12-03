@@ -56,7 +56,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
       const resObj = exceptionResponse as Record<string, unknown>;
       const resMessage = resObj.message;
       if (typeof resMessage === 'string') rawMessage = resMessage;
-      if (Array.isArray(resMessage)) return 'Por favor revisa los datos enviados.';
+      // Mensajes de validación (class-validator) ya vienen en español: devolverlos.
+      if (Array.isArray(resMessage)) {
+        const msgs = resMessage.filter((m): m is string => typeof m === 'string').map((m) => this.traducirValidacion(m));
+        if (msgs.length > 0) return msgs.join('. ');
+        return 'Por favor revisa los datos enviados.';
+      }
     }
 
     if (!rawMessage || this.esMensajeTecnico(rawMessage)) {
@@ -64,6 +69,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     return rawMessage;
+  }
+
+  private traducirValidacion(mensaje: string): string {
+    const m = mensaje.match(/^property (.+) should not exist$/i);
+    if (m) return `El campo "${m[1]}" no está permitido.`;
+    return mensaje;
   }
 
   private esMensajeTecnico(message: string): boolean {

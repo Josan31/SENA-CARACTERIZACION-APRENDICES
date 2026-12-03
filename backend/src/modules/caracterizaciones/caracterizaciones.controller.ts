@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
   Body,
   Param,
   UseGuards,
@@ -17,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { CaracterizacionesService } from './caracterizaciones.service.js';
 import { CreateCaracterizacionDto } from './dto/create-caracterizacion.dto.js';
+import { ActualizarCaracterizacionPropiaDto } from './dto/actualizar-caracterizacion-propia.dto.js';
 import { CaracterizacionResponseDto } from './dto/caracterizacion-response.dto.js';
 import {
   JwtAuthGuard,
@@ -61,6 +63,25 @@ export class CaracterizacionesController {
       statusCode: HttpStatus.CREATED,
       data,
       message: 'Caracterización guardada exitosamente',
+    };
+  }
+
+  @Patch('mi-caracterizacion')
+  @ApiOperation({
+    summary: 'Actualizar mi propia caracterización',
+    description:
+      'Actualización parcial de la caracterización del aprendiz autenticado. El id se toma de la sesión. Campos no editables se rechazan. Cada cambio queda auditado; si no cambia nada no se registra evento.',
+  })
+  @ApiResponse({ status: 200, description: 'Caracterización actualizada' })
+  async actualizarMiCaracterizacion(
+    @Body() dto: ActualizarCaracterizacionPropiaDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const data = await this.caracterizacionesService.actualizarMiCaracterizacion(dto, user);
+    return {
+      statusCode: HttpStatus.OK,
+      data,
+      message: 'Caracterización actualizada correctamente',
     };
   }
 

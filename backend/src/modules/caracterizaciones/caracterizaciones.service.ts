@@ -11,6 +11,7 @@ import { GENERIC_ERROR_MESSAGE } from '../../common/constants/error.constant.js'
 import { CatalogoResolverService } from './services/catalogo-resolver.service.js';
 import { CreateCaracterizacionDto } from './dto/create-caracterizacion.dto.js';
 import { CaracterizacionResponseDto } from './dto/caracterizacion-response.dto.js';
+import { ActualizarCaracterizacionPropiaDto } from './dto/actualizar-caracterizacion-propia.dto.js';
 import { ROLES } from '../../common/constants/roles.constant.js';
 import { JwtPayload } from '../../common/strategies/jwt.strategy.js';
 import {
@@ -617,6 +618,106 @@ export class CaracterizacionesService {
     }
 
     return caracterizacion;
+  }
+
+  /**
+   * Actualizacion parcial de la caracterizacion PROPIA del aprendiz autenticado.
+   * id siempre de la sesion. Si no cambia nada, no registra evento.
+   */
+  async actualizarMiCaracterizacion(
+    dto: ActualizarCaracterizacionPropiaDto,
+    user: JwtPayload,
+  ) {
+    const aprendiz = await this.prisma.aprendiz.findFirst({
+      where: {
+        deletedAt: null,
+        OR: [
+          { id: user.sub },
+          { numeroDocumento: user.numeroDocumento || '' },
+          { usuario: user.numeroDocumento || '' },
+        ],
+      },
+    });
+    if (!aprendiz) throw new ForbiddenException('No puedes editar el perfil de otra persona.');
+
+    const caracterizacion = await this.prisma.caracterizacion.findFirst({
+      where: { aprendizId: aprendiz.id },
+      orderBy: { version: 'desc' },
+    });
+    if (!caracterizacion) {
+      throw new NotFoundException('No tienes una caracterización registrada para actualizar.');
+    }
+
+    const esIgual = (a: unknown, b: unknown) => {
+      if (a === b) return true;
+      if (a == null) return b == null || b === '';
+      if (b == null) return a == null || a === '';
+      if (a instanceof Date || b instanceof Date) {
+        return (a instanceof Date ? a : new Date(String(a))).getTime() === (b instanceof Date ? b : new Date(String(b))).getTime();
+      }
+      return String(a).trim() === String(b).trim();
+    };
+
+    return this.prisma.$transaction(async (tx) => {
+      const registros: Array<{ entidad: string; id: string; anterior: unknown; nuevo: unknown; campos: string[] }> = [];
+
+      const datosCar: Record<string, Date> = {};
+      if (dto.fecha !== undefined) {
+        const f = new Date(dto.fecha);
+        if (!isNaN(f.getTime()) && !esIgual(caracterizacion.fecha, f)) datosCar.fecha = f;
+      }
+      if (Object.keys(datosCar).length > 0) {
+        const anterior = { ...caracterizacion };
+        const nuevo = await tx.caracterizacion.update({ where: { id: caracterizacion.id }, data: datosCar });
+        registros.push({ entidad: ENTIDADES_AUDITORIA.CARACTERIZACION, id: caracterizacion.id, anterior, nuevo, campos: Object.keys(datosCar) });
+      }
+
+      const datosAprendiz: Record<string, string | null> = {};
+      if (dto.contactoEmergenciaNombre !== undefined) {
+        const v = dto.contactoEmergenciaNombre.trim() || null;
+        if (!esIgual(aprendiz.contactoEmergenciaNombre, v)) datosAprendiz.contactoEmergenciaNombre = v;
+      }
+      if (dto.contactoEmergenciaTelefono !== undefined) {
+        const v = dto.contactoEmergenciaTelefono.trim() || null;
+        if (!esIgual(aprendiz.contactoEmergenciaTelefono, v)) datosAprendiz.contactoEmergenciaTelefono = v;
+      }
+      if (dto.contactoEmergenciaParentescoId !== undefined) {
+        const v = dto.contactoEmergenciaParentescoId.trim() || null;
+        if (!esIgual(aprendiz.contactoEmergenciaParentescoId, v)) datosAprendiz.contactoEmergenciaParentescoId = v;
+      }
+      if (Object.keys(datosAprendiz).length > 0) {
+        const anterior = { ...aprendiz };
+        const nuevo = await tx.aprendiz.update({ where: { id: aprendiz.id }, data: datosAprendiz });
+        registros.push({ entidad: ENTIDADES_AUDITORIA.APRENDIZ, id: aprendiz.id, anterior, nuevo, campos: Object.keys(datosAprendiz) });
+      }
+
+      const datosLoc: Record<string, string> = {};
+      const loc = await tx.localizacion.findFirst({ where: { caracterizacionId: caracterizacion.id } });
+      if (loc) {
+        if (dto.direccion !== undefined && dto.direccion.trim() && !esIgual(loc.direccion, dto.direccion.trim())) datosLoc.direccion = dto.direccion.trim();
+        if (dto.ciudadId !== undefined && !esIgual(loc.ciudadId, dto.ciudadId)) datosLoc.ciudadId = dto.ciudadId;
+        if (dto.estratoId !== undefined && !esIgual(loc.estratoId, dto.estratoId)) datosLoc.estratoId = dto.estratoId;
+        if (Object.keys(datosLoc).length > 0) {
+          const anterior = { ...loc };
+          const nuevo = await tx.localizacion.update({ where: { id: loc.id }, data: datosLoc });
+          registros.push({ entidad: ENTIDADES_AUDITORIA.LOCALIZACION, id: loc.id, anterior, nuevo, campos: Object.keys(datosLoc) });
+        }
+      }
+
+      for (const r of registros) {
+        await this.auditoria.registrar(tx, {
+          entidad: r.entidad,
+          entidadId: r.id,
+          accion: ACCIONES_AUDITORIA.ACTUALIZAR,
+          datosAnteriores: r.anterior,
+          datosNuevos: r.nuevo,
+          camposModificados: r.campos,
+          motivo: `${aprendiz.nombreCompleto} actualizó su caracterización`,
+        });
+      }
+
+      return { caracterizacionId: caracterizacion.id, cambios: registros.length };
+    }, PRISMA_TRANSACTION_OPTIONS);
   }
 
   private async auditarCreacion(

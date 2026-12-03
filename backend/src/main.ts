@@ -7,7 +7,9 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    logger: ['error', 'warn'],
+  });
 
   // Prefijo global de la API
   app.setGlobalPrefix('api/v1');
@@ -56,8 +58,11 @@ async function bootstrap() {
   const port = process.env.PORT ?? 4000;
   await app.listen(port);
 
-  logger.log(`🚀 Servidor Backend corriendo en: http://localhost:${port}/api/v1`);
-  logger.log(`📚 Documentación Swagger disponible en: http://localhost:${port}/api/docs`);
+  process.stdout.write(`
+Servidor Backend corriendo en: http://localhost:${port}/api/v1
+Documentación Swagger: http://localhost:${port}/api/docs
+
+`);
 }
 
 await bootstrap();

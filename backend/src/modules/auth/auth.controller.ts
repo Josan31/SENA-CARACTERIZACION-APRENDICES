@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Patch, Body, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Body, Param, UseGuards, HttpCode, HttpStatus, ForbiddenException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -66,6 +66,25 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: EditarPerfilDto,
   ): Promise<AuthUserDto> {
+    return this.authService.editarPerfil(user, dto);
+  }
+
+  @Patch('perfil/:id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Editar mi propio perfil (id de sesión)',
+    description:
+      'Si :id no coincide con tu propio id de sesión, responde 403. El id nunca se toma del cuerpo.',
+  })
+  async editarPerfilConId(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: EditarPerfilDto,
+  ): Promise<AuthUserDto> {
+    if (id !== user.sub) {
+      throw new ForbiddenException('No puedes editar el perfil de otra persona.');
+    }
     return this.authService.editarPerfil(user, dto);
   }
 
