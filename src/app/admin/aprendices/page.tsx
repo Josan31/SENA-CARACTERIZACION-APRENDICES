@@ -33,6 +33,7 @@ import {
 import * as XLSX from "xlsx";
 import { apiClient } from "@/lib/api-client";
 import { safeErrorMessage } from "@/lib/error-messages";
+import { listFichasActivas, desactivarFicha } from "@/lib/fichas";
 
 interface FichaInfo {
   id: string;
@@ -163,23 +164,27 @@ export default function CargaAprendicesPage() {
 
   // ── ESTADOS MODAL ELIMINACIÓN DE FICHA COMPLETA ──
   const [deletingFichaModal, setDeletingFichaModal] = useState<{
+    id: string;
     numeroFicha: string;
     programa: string;
     totalAprendices: number;
   } | null>(null);
   const [isDeletingFicha, setIsDeletingFicha] = useState(false);
 
-  // Cargar fichas disponibles
+  // Cargar fichas activas reales desde NestJS
   async function loadFichas(): Promise<void> {
     try {
-      const res = await fetch("/api/admin/fichas", { cache: "no-store" });
-      const data = await res.json().catch(() => null);
-
-      if (!res.ok || !data?.success) {
-        throw new Error(data?.error || "No se pudieron cargar las fichas.");
-      }
-
-      const listaFichas = Array.isArray(data.fichas) ? data.fichas : [];
+      const lista = await listFichasActivas();
+      const listaFichas: FichaInfo[] = (lista ?? []).map((f) => ({
+        id: f.id,
+        numeroFicha: f.numeroFicha,
+        programa: f.programa ?? "",
+        jornada: f.jornada ?? "",
+        modalidad: f.modalidad ?? "",
+        nivelFormacion: f.nivelFormacion ?? "",
+        instructorResponsable: f.instructorResponsable ?? "",
+        totalAprendices: f.totalAprendices ?? 0,
+      }));
       setFichas(listaFichas);
       if (listaFichas.length > 0) {
         if (!genFicha) setGenFicha(listaFichas[0].numeroFicha);
@@ -284,7 +289,7 @@ export default function CargaAprendicesPage() {
   // Descargar plantilla oficial
   // ─────────────────────────────────────────────────────────
   function handleDownloadTemplate() {
-    const defaultFicha = fichas[0]?.numeroFicha || "3210115";
+    const defaultFicha = fichas[0]?.numeroFicha || "";
     const header = "Tipo de Documento,Número de Documento,Nombre,Apellidos,Celular,Correo Electrónico,Estado\n";
     const rows = [
       `CC,1114000250,JUAN DAVID,QUINTERO LAVERDE,3003173063,jlqexelente10@gmail.com,FORMACIÓN`,
@@ -454,11 +459,6 @@ export default function CargaAprendicesPage() {
         }
 
         const warnings: string[] = [];
-        if (!celNumerico) {
-          // En exportaciones oficiales de SofiaPlus algunos aprendices no tienen teléfono registrado inicialmente
-          celNumerico = "3000000000";
-          warnings.push("Sin celular en SofiaPlus (se asignó 3000000000)");
-        }
 
         // Correo
         const correo = String(row[idxCorreo >= 0 ? idxCorreo : 5] || "").trim().toLowerCase();
@@ -471,7 +471,7 @@ export default function CargaAprendicesPage() {
           (idxFicha >= 0 ? row[idxFicha] : "") ||
             detectedFichaNum ||
             fichas[0]?.numeroFicha ||
-            "3210115"
+            ""
         ).trim();
 
         // ── Validaciones por fila ──
@@ -493,8 +493,8 @@ export default function CargaAprendicesPage() {
           errors.push("Correo electrónico inválido");
         }
 
-        // 4. Celular colombiano (10 dígitos)
-        if (celNumerico.length !== 10) {
+        // 4. Celular colombiano (10 dígitos) — opcional, no se inventa
+        if (celNumerico && celNumerico.length !== 10) {
           errors.push("Celular debe tener 10 dígitos colombianos");
         }
 
@@ -725,12 +725,12 @@ export default function CargaAprendicesPage() {
     setEditForm({
       nombre: ap.nombreCompleto,
       documento: ap.documento,
-      tipoDoc: ap.tipoDocumento || "CC",
+      tipoDoc: ap.tipoDocumento || "",
       correo: ap.correo,
-      telefono: ap.telefono === "No registrado" ? "" : ap.telefono,
-      ficha: ap.ficha === "Sin Ficha" ? fichas[0]?.numeroFicha || "" : ap.ficha,
-      sexo: ap.sexo || "Hombre",
-      fechaNacimiento: "2003-01-01",
+      telefono: ap.telefono ?? "",
+      ficha: ap.ficha ?? "",
+      sexo: ap.sexo || "",
+      fechaNacimiento: "",
     });
   }
 
@@ -794,36 +794,29 @@ export default function CargaAprendicesPage() {
   }
 
   // ─────────────────────────────────────────────────────────
-  // ELIMINACIÓN DE FICHA COMPLETA (CON CONFIRMACIÓN Y CONTEO)
+  // DESACTIVACIÓN DE FICHA (BORRADO LÓGICO, SIN ELIMINAR)
   // ─────────────────────────────────────────────────────────
   async function handleOpenDeleteFichaModal(numeroFicha: string) {
     if (!numeroFicha) {
       setFeedback({
         type: "warning",
-        message: "Selecciona una ficha para eliminar.",
+        message: "Selecciona una ficha para desactivar.",
       });
       return;
     }
 
-    try {
-      // Consultar vista previa de cuántos aprendices se eliminarán
-      const data = await apiClient.delete<{
-        success: boolean;
-        numeroFicha: string;
-        programa: string;
-        totalAprendices: number;
-      }>(
-        `/fichas?numeroFicha=${encodeURIComponent(numeroFicha)}&preview=true`,
-      );
-
-      setDeletingFichaModal({
-        numeroFicha: data.numeroFicha,
-        programa: data.programa,
-        totalAprendices: data.totalAprendices,
-      });
-    } catch {
-      setFeedback({ type: "error", message: "Error al consultar la ficha." });
+    const ficha = fichas.find((f) => f.numeroFicha === numeroFicha);
+    if (!ficha) {
+      setFeedback({ type: "error", message: "No se encontró la ficha." });
+      return;
     }
+
+    setDeletingFichaModal({
+      id: ficha.id,
+      numeroFicha: ficha.numeroFicha,
+      programa: ficha.programa,
+      totalAprendices: ficha.totalAprendices,
+    });
   }
 
   async function handleConfirmDeleteFicha() {
@@ -831,20 +824,18 @@ export default function CargaAprendicesPage() {
 
     setIsDeletingFicha(true);
     try {
-      const data = await apiClient.delete<{ success: boolean; message?: string }>(
-        `/fichas?numeroFicha=${encodeURIComponent(deletingFichaModal.numeroFicha)}`,
-      );
+      await desactivarFicha(deletingFichaModal.id);
 
       setFeedback({
         type: "success",
-        message: data.message || `Ficha ${deletingFichaModal.numeroFicha} eliminada con éxito.`,
+        message: `Ficha ${deletingFichaModal.numeroFicha} desactivada. No se elimina.`,
       });
       setDeletingFichaModal(null);
       setSelectedFichaFilter("todas");
       loadFichas();
       loadAprendices(1, search, "todas");
     } catch (err: any) {
-      setFeedback({ type: "error", message: safeErrorMessage(err, "No se pudo guardar la información.") });
+      setFeedback({ type: "error", message: safeErrorMessage(err, "No se pudo desactivar la ficha.") });
     } finally {
       setIsDeletingFicha(false);
     }
@@ -1533,26 +1524,16 @@ export default function CargaAprendicesPage() {
               </select>
             </div>
 
-            {/* Botón para eliminar ficha seleccionada o todas */}
+            {/* Botón para desactivar ficha seleccionada (borrado lógico) */}
             {selectedFichaFilter !== "todas" ? (
               <button
                 type="button"
                 onClick={() => handleOpenDeleteFichaModal(selectedFichaFilter)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition-all cursor-pointer shadow-xs"
-                title="Eliminar la ficha completa y todos sus aprendices matriculados"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-all cursor-pointer shadow-xs"
+                title="Desactivar la ficha (no se elimina)"
               >
                 <Trash2 size={13} />
-                <span>Eliminar Ficha {selectedFichaFilter}</span>
-              </button>
-            ) : fichas.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => handleOpenDeleteFichaModal("todas")}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-all cursor-pointer shadow-xs"
-                title="Eliminar todas las fichas y aprendices para cargar una nueva"
-              >
-                <Trash2 size={13} />
-                <span>Vaciar Todas las Fichas</span>
+                <span>Desactivar Ficha {selectedFichaFilter}</span>
               </button>
             ) : null}
           </div>
@@ -1989,12 +1970,12 @@ export default function CargaAprendicesPage() {
                 <p>
                   <strong>Programa:</strong> {deletingFichaModal.programa}
                 </p>
-                <p className="pt-1 text-sm font-black text-red-700">
-                  ⚠️ Se desactivarán {deletingFichaModal.totalAprendices} aprendices matriculados en esta ficha.
+                <p className="pt-1 text-sm font-black text-amber-700">
+                  Tiene {deletingFichaModal.totalAprendices} aprendices matriculados. No se elimina ningún aprendiz.
                 </p>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed pt-1">
-                Esta acción eliminará la ficha y desactivará sus aprendices. El historial de auditoría y las caracterizaciones se conservan.
+                Esta acción desactiva la ficha (borrado lógico). No se elimina. El historial de auditoría y las caracterizaciones se conservan.
               </p>
             </div>
 

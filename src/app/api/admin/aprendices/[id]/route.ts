@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
+const SIN_DATOS = "Sin datos";
+
+function valor(v: string | null | undefined): string {
+  return v && v.trim() !== "" ? v : SIN_DATOS;
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -16,13 +22,12 @@ export async function GET(
       );
     }
 
-    // Buscar aprendiz en Supabase por ID o por número de documento
     const isUuid =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
         cleanId
       );
 
-    const whereClause: any = {
+    const whereClause = {
       deletedAt: null,
       ...(isUuid
         ? { OR: [{ id: cleanId }, { numeroDocumento: cleanId }] }
@@ -57,6 +62,7 @@ export async function GET(
             ciudad: true,
             estrato: true,
             zona: true,
+            tenenciaVivienda: true,
             medioTransporte: true,
           },
         },
@@ -90,163 +96,95 @@ export async function GET(
       },
     });
 
-    if (ap) {
-      const formacion = ap.formaciones[0];
-      const ficha = formacion?.ficha;
-      const salud = ap.salud[0];
-      const socio = ap.situacionEconomica[0];
-      const local = ap.localizaciones[0];
-      const sexual = ap.saludSexualReproductiva[0];
-      const covid = ap.covid19[0];
-      const perfil = ap.perfilOcupacional[0];
-      const caract = ap.caracterizaciones[0];
-
-      // Cálculo de edad aproximada
-      const diffMs = Date.now() - new Date(ap.fechaNacimiento).getTime();
-      const edadAnios = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365.25));
-
-      return NextResponse.json({
-        success: true,
-        aprendiz: {
-          id: ap.id,
-          nombreCompleto: ap.nombreCompleto,
-          tipoDocumento: ap.tipoDocumento?.valor?.split(" - ")[0] || "CC",
-          tipoDocumentoCompleto:
-            ap.tipoDocumento?.valor || "Cédula de Ciudadanía",
-          numeroDocumento: ap.numeroDocumento,
-          correo: ap.correoPersonal,
-          correoInstitucional: ap.correoInstitucional,
-          telefono: ap.telefono || "+57 310 123 4567",
-          tipoSangre: "O+",
-          edad: edadAnios > 0 ? edadAnios : 21,
-          sexo: ap.sexo?.valor || "Mujer",
-          estadoCivil: ap.estadoCivil?.valor || "Soltero(a)",
-          ficha: ficha?.numeroFicha || "3210115",
-          programa: ficha?.programa?.valor || "PROGRAMACION DE SOFTWARE",
-          jornada: ficha?.jornada?.valor || "Diurna",
-          modalidad: ficha?.modalidad?.valor || "Presencial",
-          nivelFormacion: ficha?.nivelFormacion?.valor || "Tecnólogo",
-          radicado: caract?.radicado || "RAD-SENA-2026-789412",
-          estadoCaracterizacion: caract?.estado || "completa",
-          // Módulos detallados para visualización solo lectura
-          modulos: {
-            salud: {
-              afiliadoSalud: salud?.afiliadoSalud !== false ? "Sí" : "No",
-              eps: salud?.eps?.valor || "SURA EPS",
-              regimenSalud: salud?.regimenSalud?.valor || "Contributivo",
-              sisben: salud?.sisbenEstado?.valor || "Sí",
-              grupoSisben: salud?.grupoSisben?.valor || "B1 - Pobreza moderada",
-              discapacidad: salud?.presentaDiscapacidad ? "Sí" : "No",
-              tipoDiscapacidad: salud?.tipoDiscapacidad?.valor || "Ninguna",
-              enfermedadCronica: salud?.enfermedad?.nombre || "Ninguna",
-              medicamentoPermanente: salud?.medicamentoPermanente ? "Sí" : "No",
-              alergias: salud?.alergia ? "Sí" : "No",
-              trastornoMental: salud?.trastornoMental ? "Sí" : "No",
-              tipoSangre: "O+",
-            },
-            socioeconomica: {
-              estrato: local?.estrato?.valor || "Estrato 2",
-              ciudad: local?.ciudad?.valor || "Popayán, Cauca",
-              direccion: local?.direccion || "Carrera 9 # 18N-45",
-              zona: local?.zona?.valor || "Urbana",
-              tenenciaVivienda: "Familiar / Propia",
-              medioTransporte:
-                local?.medioTransporte?.valor || "Transporte Público / Bus",
-              rangoIngresos:
-                socio?.rangoIngresos?.valor || "Entre 1 y 2 SMMLV",
-              sustentoPrincipal:
-                socio?.sustentoPrincipal?.valor || "Padre / Madre de familia",
-              personasACargo: socio?.personasACargo ?? 0,
-              totalPersonasHogar: sexual?.numPersonasHogar ?? 3,
-              trabajaActualmente: perfil?.trabajaActualmente ? "Sí" : "No",
-              apoyoEstado: "Apoyo de Transporte y Bienestar SENA",
-              aptitudBeneficios: "Apto para Beneficios y Apoyos de Sostenimiento",
-            },
-            sexual: {
-              enGestacion: sexual?.enGestacion ? "Sí" : "No",
-              enLactancia: sexual?.enLactancia ? "Sí" : "No",
-              numHijos: sexual?.numHijos ?? 0,
-              metodoAnticonceptivo:
-                sexual?.metodoAnticonceptivo?.valor || "Métodos de barrera",
-            },
-            vacunacion: {
-              esquemaCompleto: "Completo y verificado",
-              covidVacuna: covid?.vacuna?.valor || "Pfizer - BioNTech",
-              covidDosis: covid?.dosis ?? 3,
-              hepatitisB: "Al día",
-              tetanos: "Al día",
-            },
-          },
-        },
-      });
+    if (!ap) {
+      return NextResponse.json(
+        { success: false, error: "Aprendiz no encontrado." },
+        { status: 404 }
+      );
     }
 
-    // Si no está en BD (por ejemplo cuando se navega con IDs demo de los resultados)
-    // Devolvemos el perfil de referencia exacto de la imagen adjunta: Ana María López Vargas
+    const formacion = ap.formaciones[0];
+    const ficha = formacion?.ficha;
+    const salud = ap.salud[0];
+    const socio = ap.situacionEconomica[0];
+    const local = ap.localizaciones[0];
+    const sexual = ap.saludSexualReproductiva[0];
+    const covid = ap.covid19[0];
+    const perfil = ap.perfilOcupacional[0];
+    const caract = ap.caracterizaciones[0];
+
+    const diffMs = Date.now() - new Date(ap.fechaNacimiento).getTime();
+    const edadAnios = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365.25));
+
+    const siNo = (cond: boolean | null | undefined): string =>
+      cond === true ? "Sí" : cond === false ? "No" : SIN_DATOS;
+
     return NextResponse.json({
       success: true,
       aprendiz: {
-        id: cleanId,
-        nombreCompleto: "Ana María López Vargas",
-        tipoDocumento: "CC",
-        tipoDocumentoCompleto: "Cédula de Ciudadanía",
-        numeroDocumento: cleanId.length > 5 ? cleanId : "1234567890",
-        correo: "a.lopez.vargas@email.com",
-        correoInstitucional: "a.lopez.vargas@misena.edu.co",
-        telefono: "+57 310 123 4567",
-        tipoSangre: "O+",
-        edad: 23,
-        sexo: "Mujer",
-        estadoCivil: "Soltera",
-        ficha: "3210115",
-        programa: "PROGRAMACION DE SOFTWARE",
-        jornada: "Diurna",
-        modalidad: "Presencial",
-        nivelFormacion: "Tecnólogo",
-        radicado: "RAD-SENA-2026-789412",
-        estadoCaracterizacion: "completa",
+        id: ap.id,
+        nombreCompleto: ap.nombreCompleto,
+        tipoDocumento: ap.tipoDocumento?.valor?.split(" - ")[0] ?? null,
+        tipoDocumentoCompleto: ap.tipoDocumento?.valor ?? null,
+        numeroDocumento: ap.numeroDocumento,
+        correo: ap.correoPersonal ?? null,
+        correoInstitucional: ap.correoInstitucional ?? null,
+        telefono: ap.telefono ?? null,
+        tipoSangre: SIN_DATOS,
+        edad: edadAnios > 0 ? edadAnios : null,
+        sexo: ap.sexo?.valor ?? null,
+        estadoCivil: ap.estadoCivil?.valor ?? null,
+        ficha: ficha?.numeroFicha ?? null,
+        programa: ficha?.programa?.valor ?? null,
+        jornada: ficha?.jornada?.valor ?? null,
+        modalidad: ficha?.modalidad?.valor ?? null,
+        nivelFormacion: ficha?.nivelFormacion?.valor ?? null,
+        radicado: caract?.radicado ?? null,
+        estadoCaracterizacion: caract?.estado ?? null,
         modulos: {
           salud: {
-            afiliadoSalud: "Sí",
-            eps: "Sura EPS",
-            regimenSalud: "Contributivo",
-            sisben: "No",
-            grupoSisben: "No aplica",
-            discapacidad: "No",
-            tipoDiscapacidad: "Ninguna",
-            enfermedadCronica: "Ninguna",
-            medicamentoPermanente: "No",
-            alergias: "No",
-            trastornoMental: "No",
-            tipoSangre: "O+",
+            afiliadoSalud: siNo(salud?.afiliadoSalud),
+            eps: valor(salud?.eps?.valor),
+            regimenSalud: valor(salud?.regimenSalud?.valor),
+            sisben: valor(salud?.sisbenEstado?.valor),
+            grupoSisben: valor(salud?.grupoSisben?.valor),
+            discapacidad: siNo(salud?.presentaDiscapacidad),
+            tipoDiscapacidad: valor(salud?.tipoDiscapacidad?.valor),
+            enfermedadCronica: valor(salud?.enfermedad?.nombre),
+            medicamentoPermanente: siNo(salud?.medicamentoPermanente),
+            alergias: siNo(salud?.alergia),
+            trastornoMental: siNo(salud?.trastornoMental),
+            tipoSangre: SIN_DATOS,
           },
           socioeconomica: {
-            estrato: "Estrato 2",
-            ciudad: "Popayán, Cauca",
-            direccion: "Calle 15 # 22-30 Barrio Bolívar",
-            zona: "Urbana",
-            tenenciaVivienda: "Propia",
-            medioTransporte: "Transporte Público Colectivo",
-            rangoIngresos: "Entre 1 y 2 SMMLV",
-            sustentoPrincipal: "Padres de familia",
-            personasACargo: 0,
-            totalPersonasHogar: 4,
-            trabajaActualmente: "No",
-            apoyoEstado: "Subsidio de Transporte SENA",
-            aptitudBeneficios: "Apto para Beneficios y Apoyos Institucionales",
+            estrato: valor(local?.estrato?.valor),
+            ciudad: valor(local?.ciudad?.valor),
+            direccion: valor(local?.direccion),
+            zona: valor(local?.zona?.valor),
+            tenenciaVivienda: valor(local?.tenenciaVivienda?.valor),
+            medioTransporte: valor(local?.medioTransporte?.valor),
+            rangoIngresos: valor(socio?.rangoIngresos?.valor),
+            sustentoPrincipal: valor(socio?.sustentoPrincipal?.valor),
+            personasACargo: socio?.personasACargo ?? null,
+            totalPersonasHogar: sexual?.numPersonasHogar ?? null,
+            trabajaActualmente: siNo(perfil?.trabajaActualmente),
+            apoyoEstado: SIN_DATOS,
+            aptitudBeneficios: SIN_DATOS,
           },
           sexual: {
-            enGestacion: "No",
-            enLactancia: "No",
-            numHijos: 0,
-            metodoAnticonceptivo: "Métodos de barrera / No hormonal",
+            enGestacion: siNo(sexual?.enGestacion),
+            enLactancia: siNo(sexual?.enLactancia),
+            numHijos: sexual?.numHijos ?? null,
+            metodoAnticonceptivo: valor(sexual?.metodoAnticonceptivo?.valor),
           },
           vacunacion: {
-            esquemaCompleto: "Completo y verificado por sanidad",
-            covidVacuna: "Pfizer / BioNTech",
-            covidDosis: 3,
-            hepatitisB: "Al día (3 dosis)",
-            tetanos: "Al día",
+            esquemaCompleto: covid
+              ? siNo(covid.esquemaCompleto)
+              : SIN_DATOS,
+            covidVacuna: valor(covid?.vacuna?.valor),
+            covidDosis: covid?.dosis ?? null,
+            hepatitisB: SIN_DATOS,
+            tetanos: SIN_DATOS,
           },
         },
       },
@@ -262,4 +200,3 @@ export async function GET(
     );
   }
 }
-

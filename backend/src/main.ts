@@ -1,12 +1,11 @@
 import { NestFactory, Reflector } from '@nestjs/core';
-import { ValidationPipe, Logger } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor.js';
 
 async function bootstrap() {
-  const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn'],
   });
@@ -43,24 +42,28 @@ async function bootstrap() {
   );
 
   // Configuración de OpenAPI / Swagger
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('SENA - Caracterización de Aprendices')
-    .setDescription(
-      'Información de servicios para el Portal de Caracterización, Bienestar al Aprendiz y Dirección Regional.',
-    )
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
+  const swaggerEnabled = process.env.NODE_ENV !== 'production';
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  if (swaggerEnabled) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('SENA - Caracterización de Aprendices')
+      .setDescription(
+        'Información de servicios para el Portal de Caracterización, Bienestar al Aprendiz y Dirección Regional.',
+      )
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = process.env.PORT ?? 4000;
   await app.listen(port);
 
   process.stdout.write(`
 Servidor Backend corriendo en: http://localhost:${port}/api/v1
-Documentación Swagger: http://localhost:${port}/api/docs
+${swaggerEnabled ? `Documentación Swagger: http://localhost:${port}/api/docs` : ''}
 
 `);
 }

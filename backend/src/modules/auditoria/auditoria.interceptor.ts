@@ -13,6 +13,8 @@ interface RequestConUsuario {
   user?: { sub?: string; rol?: string } | null;
   ip?: string;
   headers?: Record<string, string | string[] | undefined>;
+  originalUrl?: string;
+  url?: string;
 }
 
 function primerValor(valor?: string | string[]): string | undefined {
@@ -25,16 +27,25 @@ function recortar(valor: string | undefined, max: number): string | null {
   return valor.length > max ? valor.slice(0, max) : valor;
 }
 
+function esRutaSalud(request: RequestConUsuario): boolean {
+  const url = request.originalUrl || request.url || '';
+  const ruta = (url.split('?')[0] ?? '').replace(/\/+$/, '').toLowerCase();
+  return ruta === '/api/v1/health';
+}
+
 @Injectable()
 export class AuditoriaContextInterceptor implements NestInterceptor {
-  constructor(
-    private readonly contextoAuditoria: AuditoriaContextService,
-  ) {}
+  constructor(private readonly contextoAuditoria: AuditoriaContextService) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const http = context.switchToHttp();
     const request = http.getRequest<RequestConUsuario>();
-    const response = http.getResponse<{ setHeader?: (k: string, v: string) => void }>();
+
+    if (esRutaSalud(request)) return next.handle();
+
+    const response = http.getResponse<{
+      setHeader?: (k: string, v: string) => void;
+    }>();
 
     const requestId =
       primerValor(request.headers?.['x-request-id']) ?? randomUUID();
@@ -46,10 +57,7 @@ export class AuditoriaContextInterceptor implements NestInterceptor {
       usuarioId: request.user?.sub ?? null,
       usuarioRol: request.user?.rol ?? null,
       ip: recortar(ip, 45),
-      userAgent: recortar(
-        primerValor(request.headers?.['user-agent']),
-        512,
-      ),
+      userAgent: recortar(primerValor(request.headers?.['user-agent']), 512),
       requestId: recortar(requestId, 64),
     };
 

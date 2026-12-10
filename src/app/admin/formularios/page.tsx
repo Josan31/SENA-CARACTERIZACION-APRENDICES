@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, Suspense } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -14,6 +13,7 @@ import {
   Save,
 } from "lucide-react";
 import { BackButton } from "@/components/admin/BackButton";
+import { ImagenSegura } from "@/components/ui/ImagenSegura";
 
 import FormularioBasica from "@/components/formularios/FormularioBasica";
 import FormularioSalud from "@/components/formularios/FormularioSalud";
@@ -215,15 +215,15 @@ function CrearFormularioIllustration() {
     <div className="relative w-full h-44 sm:h-48 flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#e8f7f3] via-[#f0fbf7] to-white">
       {/* Ruido de fondo sutil */}
       <div className="absolute inset-0 pointer-events-none opacity-40 mix-blend-multiply" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/login-images/bg-noise-login.png" alt="" className="w-full h-full object-cover" />
+        <ImagenSegura src="/login-images/bg-noise-login.png" alt="Textura decorativa de fondo" fill className="object-cover" />
       </div>
       {/* Ilustración */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <ImagenSegura
         src="/admin-images/crear-nuevo-formulario-ilustracion.png"
         alt="Ilustración crear formulario"
-        className="relative z-10 w-full h-full object-contain drop-shadow-md"
+        fill
+        sizes="(max-width: 640px) 100vw, 384px"
+        className="relative z-10 object-contain drop-shadow-md"
       />
     </div>
   );

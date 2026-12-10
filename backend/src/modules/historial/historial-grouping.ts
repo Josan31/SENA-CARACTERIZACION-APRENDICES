@@ -254,6 +254,16 @@ function construirResumen(
     }
   }
 
+  if (registroPrincipal.entidad === ENTIDADES_AUDITORIA.FICHA) {
+    const numero = esRegistro(datos) ? texto(datos.numeroFicha) ?? '' : '';
+    const programa = esRegistro(datos) ? texto(datos.programa) ?? texto(datos.programaNombre) : null;
+    const base = `la ficha ${numero}${programa ? ` de ${programa}` : ''}`.trim();
+    if (registroPrincipal.accion === ACCIONES_AUDITORIA.CREAR) return `${actor} creó ${base}`;
+    if (registroPrincipal.accion === ACCIONES_AUDITORIA.ACTUALIZAR) return `${actor} actualizó ${base}`;
+    if (registroPrincipal.accion === ACCIONES_AUDITORIA.ELIMINAR) return `${actor} desactivó ${base}`;
+    if (registroPrincipal.accion === ACCIONES_AUDITORIA.RESTAURAR) return `${actor} activó ${base}`;
+  }
+
   if (registroPrincipal.accion === ACCIONES_AUDITORIA.ACTUALIZAR) {
     const campos = [...new Set(grupo.flatMap((r) => r.camposModificados ?? []))];
     return `${actor} actualizó ${fraseCamposActualizados(campos)}`;

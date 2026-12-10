@@ -213,7 +213,7 @@ Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
               <span>Descargar Reporte SENA y Gráficos</span>
               <Image
                 src="/sena-logo-reporte.png"
-                alt="Logo SENA"
+                alt="Logotipo SENA"
                 width={34}
                 height={34}
                 className="inline-block object-contain"
@@ -227,7 +227,7 @@ Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
           <div className="hidden shrink-0 items-center gap-3 sm:flex">
             <Image
               src="/sena-logo-reporte.png"
-              alt="Logo SENA"
+              alt="Logotipo SENA"
               width={48}
               height={48}
               className="object-contain"
@@ -253,7 +253,7 @@ Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
               <h2 className="text-base font-bold text-[#174879] flex items-center gap-2">
                 <Image
                   src="/sena-logo-reporte.png"
-                  alt="Logo SENA"
+                  alt="Logotipo SENA"
                   width={20}
                   height={20}
                   className="object-contain"
@@ -485,7 +485,7 @@ Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
             >
               <Image
                 src="/sena-logo-reporte.png"
-                alt="SENA"
+                alt="Logotipo SENA"
                 width={22}
                 height={22}
                 className="object-contain brightness-0 invert"

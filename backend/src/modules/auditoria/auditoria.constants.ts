@@ -162,6 +162,9 @@ export const MATRIZ_CAMPOS: Record<
     modalidadId: PUBLICO,
     nivelFormacionId: PUBLICO,
     instructorResponsable: PUBLICO,
+    activo: PUBLICO,
+    programa: PUBLICO,
+    programaNombre: PUBLICO,
   },
   [ENTIDADES_AUDITORIA.CATALOGO]: {
     ...ID,

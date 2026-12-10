@@ -405,6 +405,13 @@ export default function AdministracionPage() {
 
         <div className="flex items-center gap-3">
           <Link
+            href="/admin/administracion/fichas"
+            className="inline-flex items-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-sena-navy hover:bg-gray-50 transition-all self-start sm:self-auto"
+          >
+            <span>Fichas</span>
+          </Link>
+
+          <Link
             href="/admin/aprendices"
             className="inline-flex items-center gap-2 rounded-2xl bg-sena-green hover:bg-sena-green-dark text-white px-4 py-2.5 text-sm font-bold shadow-md hover:scale-105 active:scale-95 transition-all self-start sm:self-auto"
           >
