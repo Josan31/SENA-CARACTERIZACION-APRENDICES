@@ -1,6 +1,7 @@
 
 "use client";
 
+import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -207,6 +208,7 @@ function FormCard({
 ───────────────────────────────────────────────────────── */
 
 export default function Resultados02Page() {
+  if (process.env.NODE_ENV === "production") notFound();
 
   // Permite controlar la navegación entre las páginas del proyecto.
   const router = useRouter();

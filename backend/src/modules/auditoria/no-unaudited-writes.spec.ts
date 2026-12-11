@@ -13,6 +13,7 @@ const SERVICIOS_AUDITADOS = [
   '/modules/formularios/',
   '/modules/fichas/',
   '/modules/usuarios/',
+  '/modules/regional-centro/',
   '/database/',
   '.spec.ts',
 ];

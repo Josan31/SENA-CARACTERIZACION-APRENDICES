@@ -21,64 +21,7 @@ export interface AccessibleSvgChartData {
   }[];
 }
 
-export const GRAFICOS_ACCESIBLES_EJEMPLO: AccessibleSvgChartData[] = [
-  {
-    id: "salud-regimen",
-    titulo: "Régimen de Afiliación en Salud",
-    subtitulo: "Distribución de aprendices por tipo de seguridad social en salud",
-    fraseExplicativa: "El 68 % de los aprendices cuenta con afiliación al Régimen Contributivo.",
-    tipo: "donut",
-    porcentajePrincipal: 68,
-    etiquetaPrincipal: "Contributivo",
-    datos: [
-      { etiqueta: "Régimen Contributivo", valor: 68, porcentaje: 68, color: "#0072B2", patternId: "stripes-blue" },
-      { etiqueta: "Régimen Subsidiado", valor: 28, porcentaje: 28, color: "#D55E00", patternId: "dots-orange" },
-      { etiqueta: "Sin Afiliación / Trámite", valor: 4, porcentaje: 4, color: "#009E73", patternId: "cross-green" },
-    ],
-  },
-  {
-    id: "socio-estrato",
-    titulo: "Estrato Socioeconómico de la Vivienda",
-    subtitulo: "Nivel de estratificación residencial del núcleo familiar",
-    fraseExplicativa: "El 74 % de los aprendices reside en viviendas de estratos 1 y 2.",
-    tipo: "barras",
-    porcentajePrincipal: 74,
-    etiquetaPrincipal: "Estrato 1 y 2",
-    datos: [
-      { etiqueta: "Estrato 1 (Bajo - Bajo)", valor: 38, porcentaje: 38, color: "#D55E00", patternId: "dots-orange" },
-      { etiqueta: "Estrato 2 (Bajo)", valor: 36, porcentaje: 36, color: "#0072B2", patternId: "stripes-blue" },
-      { etiqueta: "Estrato 3 (Medio - Bajo)", valor: 22, porcentaje: 22, color: "#009E73", patternId: "cross-green" },
-      { etiqueta: "Estrato 4 o superior", valor: 4, porcentaje: 4, color: "#CC79A7", patternId: "lines-purple" },
-    ],
-  },
-  {
-    id: "salud-vacunacion",
-    titulo: "Esquema de Vacunación e Inmunización",
-    subtitulo: "Cumplimiento del esquema biológico institucional",
-    fraseExplicativa: "El 92 % de los aprendices tiene su esquema de vacunación completo.",
-    tipo: "donut",
-    porcentajePrincipal: 92,
-    etiquetaPrincipal: "Completo",
-    datos: [
-      { etiqueta: "Esquema Completo (3+ dosis)", valor: 92, porcentaje: 92, color: "#009E73", patternId: "cross-green" },
-      { etiqueta: "Esquema En Curso / Incompleto", valor: 8, porcentaje: 8, color: "#D55E00", patternId: "dots-orange" },
-    ],
-  },
-  {
-    id: "ocupacional-trabajo",
-    titulo: "Situación Laboral y Ocupacional",
-    subtitulo: "Dedicación del aprendiz durante su proceso formativo",
-    fraseExplicativa: "El 81 % se dedica exclusivamente a su proceso de aprendizaje en el SENA.",
-    tipo: "barras",
-    porcentajePrincipal: 81,
-    etiquetaPrincipal: "Solo Formación",
-    datos: [
-      { etiqueta: "Exclusivo Formación SENA", valor: 81, porcentaje: 81, color: "#0072B2", patternId: "stripes-blue" },
-      { etiqueta: "Trabajo Ocasional / Informal", valor: 14, porcentaje: 14, color: "#E69F00", patternId: "dots-orange" },
-      { etiqueta: "Trabajo Formal / Contrato", valor: 5, porcentaje: 5, color: "#CC79A7", patternId: "lines-purple" },
-    ],
-  },
-];
+export const GRAFICOS_ACCESIBLES_EJEMPLO: AccessibleSvgChartData[] = [];
 
 export default function GraficosVectorialesAccesibles({
   graficos = GRAFICOS_ACCESIBLES_EJEMPLO,
@@ -163,7 +106,9 @@ export default function GraficosVectorialesAccesibles({
 
       {/* ── Galería de Gráficos SVG ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {graficos.map((chart) => (
+        {graficos.length === 0 ? (
+          <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm font-semibold text-slate-500">Sin datos</p>
+        ) : graficos.map((chart) => (
           <article
             key={chart.id}
             className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 flex flex-col justify-between space-y-4 hover:shadow-md transition-shadow"

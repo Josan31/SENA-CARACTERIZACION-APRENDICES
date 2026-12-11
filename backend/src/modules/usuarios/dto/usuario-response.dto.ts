@@ -4,20 +4,32 @@ export class UsuarioResponseDto {
   @ApiProperty({ example: 'ea337ef3-a6fd-4801-a83b-e615320f9984' })
   id: string;
 
-  @ApiProperty({ example: 'Carlos Arturo Díaz Herrera' })
+  @ApiProperty({ example: 'Nombre completo' })
   nombre: string;
 
-  @ApiProperty({ example: 'cdiaz@sena.edu.co' })
+  @ApiProperty({ example: 'correo@sena.edu.co' })
   correo: string;
 
-  @ApiPropertyOptional({ example: '3000000000' })
+  @ApiPropertyOptional({ description: 'Teléfono de contacto' })
   telefono?: string | null;
 
-  @ApiProperty({ example: 'coordinador' })
+  @ApiProperty({ example: 'coordinacion' })
   rol: string;
 
   @ApiProperty({ example: true })
   activo: boolean;
+
+  @ApiPropertyOptional()
+  regionalId?: string | null;
+
+  @ApiPropertyOptional()
+  centroId?: string | null;
+
+  @ApiPropertyOptional()
+  regional?: string | null;
+
+  @ApiPropertyOptional()
+  centro?: string | null;
 
   @ApiProperty({
     example: false,

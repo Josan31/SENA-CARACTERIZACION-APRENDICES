@@ -3,8 +3,9 @@ import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 export const metadata: Metadata = {
-  title: "CARACTERIZA — SENA Caracterización Aprendices",
-  description: "Plataforma de caracterización y valoración de aprendices SENA.",
+  title: "Caracteriza SENA",
+  description:
+    "Caracterización de aprendices del Servicio Nacional de Aprendizaje (SENA), en lenguaje sencillo.",
 };
 
 export default function RootLayout({

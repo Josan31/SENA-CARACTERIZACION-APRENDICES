@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -8,9 +9,12 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import bcrypt from 'bcrypt';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import { PRISMA_TRANSACTION_OPTIONS } from '../../database/prisma.constants.js';
 import type { JwtPayload } from '../../common/strategies/jwt.strategy.js';
+import { ROLES } from '../../common/constants/roles.constant.js';
+import { validarRegionalCentro } from '../regional-centro/regional-centro.service.js';
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
 import {
   ACCIONES_AUDITORIA,
@@ -20,6 +24,24 @@ import { LoginDto } from './dto/login.dto.js';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto.js';
 import { EditarPerfilDto } from './dto/editar-perfil.dto.js';
 import { AuthResponseDto, AuthUserDto } from './dto/auth-response.dto.js';
+
+/** Convierte AAAA-MM-DD a Date (medianoche UTC). Devuelve null si no es un día válido. */
+function parseFechaDia(valor: string): Date | null {
+  const texto = valor.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
+  const fecha = new Date(`${texto}T00:00:00.000Z`);
+  if (isNaN(fecha.getTime())) return null;
+  if (fecha.toISOString().slice(0, 10) !== texto) return null;
+  return fecha;
+}
+
+/** Formatea una fecha de la base como AAAA-MM-DD (o null). */
+function fechaADia(fecha: Date | null | undefined): string | null {
+  if (!fecha) return null;
+  const d = fecha instanceof Date ? fecha : new Date(fecha);
+  if (isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 10);
+}
 
 @Injectable()
 export class AuthService {
@@ -109,6 +131,7 @@ export class AuthService {
     if (payload.tipo === 'funcionario') {
       const user = await this.prisma.usuario.findFirst({
         where: { id: payload.sub, deletedAt: null },
+        include: { regionalCatalogo: true, centroCatalogo: true },
       });
       if (user && user.activo) {
         return {
@@ -118,8 +141,13 @@ export class AuthService {
           rol: user.rol,
           tipo: 'funcionario',
           telefono: user.telefono,
-          tipoDocumento: payload.tipoDocumento || 'CC',
-          centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+          tipoDocumento: user.tipoDocumento ?? undefined,
+          numeroDocumento: user.numeroDocumento ?? undefined,
+          fechaNacimiento: fechaADia(user.fechaNacimiento),
+          regional: user.regionalCatalogo?.nombre ?? user.regional ?? null,
+          centro: user.centroCatalogo?.nombre ?? user.centro ?? null,
+          regionalId: user.regionalId ?? null,
+          centroId: user.centroId ?? null,
           debeRestablecerPassword: user.debeRestablecerPassword,
         };
       }
@@ -130,6 +158,8 @@ export class AuthService {
         where: { id: payload.sub, deletedAt: null },
         include: {
           tipoDocumento: true,
+          regionalCatalogo: true,
+          centroCatalogo: true,
           formaciones: {
             take: 1,
             include: {
@@ -156,12 +186,16 @@ export class AuthService {
           tipoDocumento: codigoTipoDoc,
           numeroDocumento: aprendiz.numeroDocumento,
           telefono: aprendiz.telefono,
-          ficha: formacionActiva?.ficha?.numeroFicha || payload.ficha || '2670142',
+          fechaNacimiento: fechaADia(aprendiz.fechaNacimiento),
+          ficha: formacionActiva?.ficha?.numeroFicha || payload.ficha || undefined,
           programa:
             formacionActiva?.ficha?.programa?.valor ||
             payload.programa ||
-            'ADSO - Análisis y Desarrollo de Software',
-          centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+            undefined,
+          regional: aprendiz.regionalCatalogo?.nombre ?? aprendiz.regional ?? null,
+          centro: aprendiz.centroCatalogo?.nombre ?? aprendiz.centro ?? null,
+          regionalId: aprendiz.regionalId ?? null,
+          centroId: aprendiz.centroId ?? null,
         };
       }
     }
@@ -174,11 +208,12 @@ export class AuthService {
         rol: payload.rol,
         tipo: payload.tipo,
         telefono: null,
-        tipoDocumento: payload.tipoDocumento || 'CC',
+        tipoDocumento: payload.tipoDocumento || undefined,
       numeroDocumento: payload.numeroDocumento,
       ficha: payload.ficha,
       programa: payload.programa,
-      centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+      centro: null,
+      regional: null,
     };
   }
 
@@ -201,10 +236,18 @@ export class AuthService {
       throw new BadRequestException('El nombre debe tener al menos 2 caracteres.');
     }
 
+    // ── Permisos de edición del perfil propio ──
+    const esAdmin =
+      payload.tipo === 'funcionario' && payload.rol === ROLES.ADMIN;
+    if (!esAdmin && (dto.tipoDocumento !== undefined || dto.numeroDocumento !== undefined)) {
+      throw new ForbiddenException(
+        'Este dato solo lo puede cambiar un administrador.',
+      );
+    }
+
     if (payload.tipo === 'funcionario') {
       return this.editarPerfilFuncionario(payload, dto, nombre);
     }
-    // El aprendiz NO puede cambiar su nombre por sí mismo (solo administrador).
     return this.editarPerfilAprendiz(payload, dto);
   }
 
@@ -225,8 +268,13 @@ export class AuthService {
   }
 
   /**
-   * Usuario administrativo: edita SU propio nombre y telefono.
-   * No editables por si mismo: correo (login), rol, documento, tipo, activo...
+   * Usuario administrativo / aprendiz funcionario: edita SU propio perfil.
+   *
+   * Editables por cualquier rol: nombre, teléfono, fecha de nacimiento,
+   * regional, centro. Solo administrador: tipoDocumento, numeroDocumento
+   * (validando que el documento no esté repetido). Nunca por el perfil
+   * propio: correo (login), rol, activo... El rol se cambia desde
+   * Administración.
    */
   private async editarPerfilFuncionario(
     payload: JwtPayload,
@@ -235,36 +283,138 @@ export class AuthService {
   ): Promise<AuthUserDto> {
     const usuario = await this.prisma.usuario.findFirst({
       where: { id: payload.sub, deletedAt: null, activo: true },
+      include: { regionalCatalogo: true, centroCatalogo: true },
     });
     if (!usuario) throw new UnauthorizedException('No se pudo validar tu sesión.');
 
-    const data: { nombre?: string; telefono?: string | null } = {};
+    const esAdmin = payload.tipo === 'funcionario' && payload.rol === ROLES.ADMIN;
+
+    // ── Permisos: documento y tipo de documento solo los cambia un administrador ──
+    if (!esAdmin) {
+      if (dto.tipoDocumento !== undefined || dto.numeroDocumento !== undefined) {
+        throw new ForbiddenException(
+          'Este dato solo lo puede cambiar un administrador.',
+        );
+      }
+    }
+
+    const data: {
+      nombre?: string;
+      telefono?: string | null;
+      fechaNacimiento?: Date | null;
+      regional?: string | null;
+      centro?: string | null;
+      tipoDocumento?: string | null;
+      numeroDocumento?: string | null;
+      regionalId?: string | null;
+      centroId?: string | null;
+    } = {};
+
     if (nombre !== undefined && !this.valorIgual(usuario.nombre, nombre)) data.nombre = nombre;
     if (dto.telefono !== undefined) {
       const telefono = dto.telefono.trim() || null;
       if (!this.valorIgual(usuario.telefono, telefono)) data.telefono = telefono;
     }
+    if (dto.fechaNacimiento !== undefined) {
+      const crudo = String(dto.fechaNacimiento ?? '').trim();
+      if (crudo === '') {
+        if (usuario.fechaNacimiento !== null) data.fechaNacimiento = null;
+      } else {
+        const fecha = parseFechaDia(crudo);
+        if (!fecha) {
+          throw new BadRequestException(
+            'La fecha de nacimiento no tiene un formato válido (AAAA-MM-DD).',
+          );
+        }
+        if (!this.valorIgual(usuario.fechaNacimiento, fecha)) data.fechaNacimiento = fecha;
+      }
+    }
+    if (dto.regional !== undefined) {
+      const regional = dto.regional.trim() || null;
+      if (!this.valorIgual(usuario.regional, regional)) data.regional = regional;
+    }
+    if (dto.centro !== undefined) {
+      const centro = dto.centro.trim() || null;
+      if (!this.valorIgual(usuario.centro, centro)) data.centro = centro;
+    }
 
-    const responder = (u: typeof usuario): AuthUserDto => ({
+    const regionalIdActual = usuario.regionalId ?? null;
+    const centroIdActual = usuario.centroId ?? null;
+    let regionalIdFinal = regionalIdActual;
+    let centroIdFinal = centroIdActual;
+
+    if (dto.regionalId !== undefined) {
+      const nuevoRegionalId = String(dto.regionalId ?? '').trim() || null;
+      if (nuevoRegionalId !== regionalIdActual) {
+        regionalIdFinal = nuevoRegionalId;
+        if (dto.centroId === undefined) centroIdFinal = null;
+      }
+    }
+    if (dto.centroId !== undefined) {
+      centroIdFinal = String(dto.centroId ?? '').trim() || null;
+    }
+    if (regionalIdFinal === null && dto.centroId === undefined) centroIdFinal = null;
+    if (regionalIdFinal === null && centroIdFinal === null && centroIdActual !== null) centroIdFinal = null;
+    if (regionalIdFinal !== regionalIdActual) data.regionalId = regionalIdFinal;
+    if (centroIdFinal !== centroIdActual) data.centroId = centroIdFinal;
+
+    type UsuarioConCatalogo = NonNullable<typeof usuario>;
+    const responder = (u: UsuarioConCatalogo): AuthUserDto => ({
       id: u.id,
       nombre: u.nombre,
       correo: u.correo,
       rol: u.rol,
       tipo: 'funcionario',
       telefono: u.telefono,
-      tipoDocumento: payload.tipoDocumento || 'CC',
-      centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+      tipoDocumento: u.tipoDocumento ?? undefined,
+      numeroDocumento: u.numeroDocumento ?? undefined,
+      fechaNacimiento: fechaADia(u.fechaNacimiento),
+      regional: u.regionalCatalogo?.nombre ?? u.regional ?? null,
+      centro: u.centroCatalogo?.nombre ?? u.centro ?? null,
+      regionalId: u.regionalId ?? null,
+      centroId: u.centroId ?? null,
       debeRestablecerPassword: u.debeRestablecerPassword,
     });
 
-    // Si no cambio nada: no escribimos y no registramos evento.
-    if (Object.keys(data).length === 0) return responder(usuario);
+    if (esAdmin && dto.tipoDocumento !== undefined) {
+      const tipo = dto.tipoDocumento.trim() || null;
+      if (!this.valorIgual(usuario.tipoDocumento, tipo)) data.tipoDocumento = tipo;
+    }
 
-    const camposModificados = Object.keys(data);
+    // Número de documento (solo administrador): validar que no esté repetido.
+    const numeroDocumentoSolicitado =
+      esAdmin && dto.numeroDocumento !== undefined
+        ? dto.numeroDocumento.trim()
+        : undefined;
+    const numeroDocumentoActual = (usuario.numeroDocumento ?? '').trim();
+    const cambiaNumeroDocumento =
+      numeroDocumentoSolicitado !== undefined &&
+      numeroDocumentoSolicitado !== numeroDocumentoActual;
+
+    // Si no cambio nada: no escribimos y no registramos evento.
+    if (Object.keys(data).length === 0 && !cambiaNumeroDocumento) {
+      return responder(usuario);
+    }
 
     return this.prisma.$transaction(async (tx) => {
+      if (cambiaNumeroDocumento && numeroDocumentoSolicitado !== undefined) {
+        if (numeroDocumentoSolicitado === '') {
+          data.numeroDocumento = null;
+        } else {
+          await this.validarDocumentoNoRepetido(tx, numeroDocumentoSolicitado, usuario.id);
+          data.numeroDocumento = numeroDocumentoSolicitado;
+        }
+      }
+
+      await validarRegionalCentro(tx, regionalIdFinal, centroIdFinal);
+
+      const camposModificados = Object.keys(data);
       const anterior = { ...usuario };
       const actualizado = await tx.usuario.update({ where: { id: usuario.id }, data });
+      const actualizadoConCatalogo = await tx.usuario.findUnique({
+        where: { id: usuario.id },
+        include: { regionalCatalogo: true, centroCatalogo: true },
+      });
       await this.auditoria.registrar(tx, {
         entidad: ENTIDADES_AUDITORIA.USUARIO,
         entidadId: usuario.id,
@@ -274,16 +424,51 @@ export class AuthService {
         camposModificados,
         motivo: `${actualizado.nombre} actualizó su perfil`,
       });
-      return responder(actualizado);
+      return responder(actualizadoConCatalogo ?? { ...actualizado, regionalCatalogo: null, centroCatalogo: null });
     }, PRISMA_TRANSACTION_OPTIONS);
   }
 
   /**
+   * Valida que el número de documento no esté repetido (usuarios, aprendices
+   * y su documento de acceso). `excluirUsuarioId` excluye la propia cuenta.
+   */
+  private async validarDocumentoNoRepetido(
+    db: Prisma.TransactionClient,
+    numeroDocumento: string,
+    excluirUsuarioId?: string,
+    excluirAprendizId?: string,
+  ): Promise<void> {
+    const numero = numeroDocumento.trim();
+    if (!numero) return;
+
+    const usuarioRepetido = await db.usuario.findFirst({
+      where: {
+        numeroDocumento: numero,
+        deletedAt: null,
+        ...(excluirUsuarioId ? { id: { not: excluirUsuarioId } } : {}),
+      },
+    });
+    const aprendizRepetido = await db.aprendiz.findFirst({
+      where: {
+        OR: [{ numeroDocumento: numero }, { usuario: numero }],
+        ...(excluirAprendizId ? { id: { not: excluirAprendizId } } : {}),
+      },
+    });
+
+    if (usuarioRepetido || aprendizRepetido) {
+      throw new ConflictException(
+        'Ya existe una persona registrada con este número de documento.',
+      );
+    }
+  }
+
+  /**
    * Aprendiz: edita SU propia informacion.
-   * Editables: nombre, telefono, correo de contacto, contacto de emergencia,
-   * fecha de nacimiento y datos de residencia (Localizacion de la
-   * caracterizacion activa). NO editables por si mismo: documento, tipo de
-   * documento, rol, correo institucional, ficha, programa.
+   * Editables por cualquier rol: nombre, telefono, correo de contacto,
+   * contacto de emergencia, fecha de nacimiento, regional, centro y datos de
+   * residencia (Localizacion de la caracterizacion activa). NO editables por
+   * si mismo: documento, tipo de documento (solo administrador), rol, correo
+   * institucional, ficha, programa.
    */
   private async editarPerfilAprendiz(
     payload: JwtPayload,
@@ -298,6 +483,7 @@ export class AuthService {
           { usuario: payload.numeroDocumento || '' },
         ],
       },
+      include: { regionalCatalogo: true, centroCatalogo: true },
     });
     if (!aprendiz) throw new UnauthorizedException('No se pudo validar tu sesión.');
 
@@ -309,7 +495,19 @@ export class AuthService {
       contactoEmergenciaTelefono?: string | null;
       contactoEmergenciaParentescoId?: string | null;
       fechaNacimiento?: Date;
+      regional?: string | null;
+      centro?: string | null;
+      regionalId?: string | null;
+      centroId?: string | null;
     } = {};
+
+    const nombre = dto.nombre?.trim();
+    if (nombre !== undefined) {
+      if (nombre.length < 2) {
+        throw new BadRequestException('El nombre debe tener al menos 2 caracteres.');
+      }
+      if (!this.valorIgual(aprendiz.nombreCompleto, nombre)) data.nombreCompleto = nombre;
+    }
 
     if (dto.telefono !== undefined) {
       const telefono = dto.telefono.trim() || null;
@@ -336,11 +534,48 @@ export class AuthService {
       }
     }
     if (dto.fechaNacimiento !== undefined) {
-      const fecha = new Date(dto.fechaNacimiento);
-      if (!isNaN(fecha.getTime()) && !this.valorIgual(aprendiz.fechaNacimiento, fecha)) {
+      const crudo = String(dto.fechaNacimiento ?? '').trim();
+      if (crudo === '') {
+        throw new BadRequestException('La fecha de nacimiento es obligatoria.');
+      }
+      const fecha = parseFechaDia(crudo);
+      if (!fecha) {
+        throw new BadRequestException(
+          'La fecha de nacimiento no tiene un formato válido (AAAA-MM-DD).',
+        );
+      }
+      if (!this.valorIgual(aprendiz.fechaNacimiento, fecha)) {
         data.fechaNacimiento = fecha;
       }
     }
+    if (dto.regional !== undefined) {
+      const regional = dto.regional.trim() || null;
+      if (!this.valorIgual(aprendiz.regional, regional)) data.regional = regional;
+    }
+    if (dto.centro !== undefined) {
+      const centro = dto.centro.trim() || null;
+      if (!this.valorIgual(aprendiz.centro, centro)) data.centro = centro;
+    }
+
+    const regionalIdActual = aprendiz.regionalId ?? null;
+    const centroIdActual = aprendiz.centroId ?? null;
+    let regionalIdFinal = regionalIdActual;
+    let centroIdFinal = centroIdActual;
+
+    if (dto.regionalId !== undefined) {
+      const nuevoRegionalId = String(dto.regionalId ?? '').trim() || null;
+      if (nuevoRegionalId !== regionalIdActual) {
+        regionalIdFinal = nuevoRegionalId;
+        if (dto.centroId === undefined) centroIdFinal = null;
+      }
+    }
+    if (dto.centroId !== undefined) {
+      centroIdFinal = String(dto.centroId ?? '').trim() || null;
+    }
+    if (regionalIdFinal === null && dto.centroId === undefined) centroIdFinal = null;
+    if (regionalIdFinal === null && centroIdFinal === null && centroIdActual !== null) centroIdFinal = null;
+    if (regionalIdFinal !== regionalIdActual) data.regionalId = regionalIdFinal;
+    if (centroIdFinal !== centroIdActual) data.centroId = centroIdFinal;
 
     const residenciaSolicitada =
       dto.direccion !== undefined ||
@@ -403,9 +638,10 @@ export class AuthService {
         return this.responderAprendiz(aprendiz, payload);
       }
 
-      let actualizado = aprendiz;
+      if (hayCambioAprendiz) await validarRegionalCentro(tx, regionalIdFinal, centroIdFinal);
+
       if (hayCambioAprendiz) {
-        actualizado = await tx.aprendiz.update({ where: { id: aprendiz.id }, data });
+        await tx.aprendiz.update({ where: { id: aprendiz.id }, data });
       }
 
       if (hayCambioAprendiz) {
@@ -414,9 +650,9 @@ export class AuthService {
           entidadId: aprendiz.id,
           accion: ACCIONES_AUDITORIA.ACTUALIZAR,
           datosAnteriores: anteriorAprendiz,
-          datosNuevos: actualizado,
+          datosNuevos: { ...aprendiz, ...data },
           camposModificados: Object.keys(data),
-          motivo: `${actualizado.nombreCompleto} actualizó su perfil`,
+          motivo: `${data.nombreCompleto ?? aprendiz.nombreCompleto} actualizó su perfil`,
         });
       }
 
@@ -432,11 +668,15 @@ export class AuthService {
           datosAnteriores: localizacionAnterior,
           datosNuevos: locActualizada,
           camposModificados: Object.keys(datosLocalizacion),
-          motivo: `${actualizado.nombreCompleto} actualizó su residencia`,
+          motivo: `${data.nombreCompleto ?? aprendiz.nombreCompleto} actualizó su residencia`,
         });
       }
 
-      return this.responderAprendiz(actualizado, payload);
+      const actualizadoConCatalogo = await tx.aprendiz.findUnique({
+        where: { id: aprendiz.id },
+        include: { regionalCatalogo: true, centroCatalogo: true },
+      });
+      return this.responderAprendiz(actualizadoConCatalogo ?? aprendiz, payload);
     }, PRISMA_TRANSACTION_OPTIONS);
   }
 
@@ -451,6 +691,12 @@ export class AuthService {
       contactoEmergenciaNombre: string | null;
       contactoEmergenciaTelefono: string | null;
       tipoDocumentoId: string;
+      regional?: string | null;
+      centro?: string | null;
+      regionalId?: string | null;
+      centroId?: string | null;
+      regionalCatalogo?: { nombre: string } | null;
+      centroCatalogo?: { nombre: string } | null;
     },
     payload: JwtPayload,
   ): AuthUserDto {
@@ -460,12 +706,15 @@ export class AuthService {
       correo: aprendiz.correoInstitucional || aprendiz.correoPersonal,
       rol: 'aprendiz',
       tipo: 'aprendiz',
-      tipoDocumento: aprendiz.tipoDocumentoId || payload.tipoDocumento || 'CC',
+      tipoDocumento: aprendiz.tipoDocumentoId || payload.tipoDocumento || undefined,
       numeroDocumento: aprendiz.numeroDocumento,
       telefono: aprendiz.telefono,
       contactoEmergenciaNombre: aprendiz.contactoEmergenciaNombre,
       contactoEmergenciaTelefono: aprendiz.contactoEmergenciaTelefono,
-      centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+      regional: aprendiz.regionalCatalogo?.nombre ?? aprendiz.regional ?? null,
+      centro: aprendiz.centroCatalogo?.nombre ?? aprendiz.centro ?? null,
+      regionalId: aprendiz.regionalId ?? null,
+      centroId: aprendiz.centroId ?? null,
     };
   }
 
@@ -565,6 +814,7 @@ export class AuthService {
           ...(esUuid ? [{ id: cleanId }] : []),
         ],
       },
+      include: { regionalCatalogo: true, centroCatalogo: true },
     });
   }
 
@@ -581,6 +831,8 @@ export class AuthService {
       },
       include: {
         tipoDocumento: true,
+        regionalCatalogo: true,
+        centroCatalogo: true,
         formaciones: {
           take: 1,
           include: {
@@ -639,7 +891,7 @@ export class AuthService {
       correo: usuario.correo,
       rol: usuario.rol,
       tipo: 'funcionario',
-      tipoDocumento: 'CC',
+      tipoDocumento: usuario.tipoDocumento ?? undefined,
     };
 
     const expiresIn = this.configService.get<string>('JWT_EXPIRES_IN', '8h');
@@ -655,8 +907,13 @@ export class AuthService {
         rol: usuario.rol,
         tipo: 'funcionario',
         telefono: usuario.telefono ?? null,
-        tipoDocumento: 'CC',
-        centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+        tipoDocumento: usuario.tipoDocumento ?? undefined,
+        numeroDocumento: usuario.numeroDocumento ?? undefined,
+        fechaNacimiento: fechaADia(usuario.fechaNacimiento),
+        regional: usuario.regionalCatalogo?.nombre ?? usuario.regional ?? null,
+        centro: usuario.centroCatalogo?.nombre ?? usuario.centro ?? null,
+        regionalId: usuario.regionalId ?? null,
+        centroId: usuario.centroId ?? null,
         debeRestablecerPassword: usuario.debeRestablecerPassword,
       },
     };
@@ -664,10 +921,8 @@ export class AuthService {
 
   private async generarRespuestaAprendiz(aprendiz: any): Promise<AuthResponseDto> {
     const formacion = aprendiz.formaciones?.[0];
-    const fichaNumero = formacion?.ficha?.numeroFicha || '2670142';
-    const programaNombre =
-      formacion?.ficha?.programa?.valor ||
-      'ADSO - Análisis y Desarrollo de Software';
+    const fichaNumero = formacion?.ficha?.numeroFicha ?? undefined;
+    const programaNombre = formacion?.ficha?.programa?.valor ?? undefined;
     const codigoTipoDoc = aprendiz.tipoDocumento?.valor
       ? this.extraerCodigoTipoDocumento(aprendiz.tipoDocumento.valor)
       : 'CC';
@@ -701,7 +956,10 @@ export class AuthService {
         telefono: aprendiz.telefono,
         ficha: fichaNumero,
         programa: programaNombre,
-        centro: 'Centro de Teleinformática y Producción Industrial - Cauca',
+        regional: aprendiz.regionalCatalogo?.nombre ?? aprendiz.regional ?? null,
+        centro: aprendiz.centroCatalogo?.nombre ?? aprendiz.centro ?? null,
+        regionalId: aprendiz.regionalId ?? null,
+        centroId: aprendiz.centroId ?? null,
       },
     };
   }

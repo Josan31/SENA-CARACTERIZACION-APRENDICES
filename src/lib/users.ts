@@ -24,7 +24,10 @@ export interface UserAccount {
   telefono?: string;
   contactoEmergenciaNombre?: string;
   contactoEmergenciaTelefono?: string;
-  centro?: string;
-  regional?: string;
+  centro?: string | null;
+  regional?: string | null;
+  centroId?: string | null;
+  regionalId?: string | null;
+  fechaNacimiento?: string | null;
   debeRestablecerPassword?: boolean;
 }

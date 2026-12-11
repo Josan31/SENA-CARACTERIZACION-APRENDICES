@@ -7,6 +7,7 @@ import {
   KeyRound,
   Loader2,
   Mail,
+  MapPin,
   Pencil,
   Power,
   RefreshCw,
@@ -35,6 +36,7 @@ import {
   ROLES_CATALOG,
   type Usuario,
 } from "@/lib/usuarios";
+import { listarCentros, listarRegionales, type CentroOpcion, type RegionalOpcion } from "@/lib/regional-centro";
 
 /* ─────────────────────────────────────────────────────────
    Types & Defaults
@@ -44,6 +46,8 @@ type FormData = {
   correo: string;
   password: string;
   rol: string;
+  regionalId: string;
+  centroId: string;
 };
 
 type Toast = { type: "success" | "error"; message: string } | null;
@@ -53,6 +57,8 @@ const EMPTY_FORM: FormData = {
   correo: "",
   password: "",
   rol: "coordinacion",
+  regionalId: "",
+  centroId: "",
 };
 
 /* ─────────────────────────────────────────────────────────
@@ -233,6 +239,8 @@ export default function AdministracionPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [regionales, setRegionales] = useState<RegionalOpcion[]>([]);
+  const [centros, setCentros] = useState<CentroOpcion[]>([]);
 
   const currentUser = useMemo(() => getUser(), []);
 
@@ -256,6 +264,8 @@ export default function AdministracionPage() {
 
   useEffect(() => {
     cargarUsuarios();
+    listarRegionales().then(setRegionales).catch(() => setRegionales([]));
+    listarCentros().then(setCentros).catch(() => setCentros([]));
   }, []);
 
   function resetForm() {
@@ -269,6 +279,8 @@ export default function AdministracionPage() {
       correo: usuario.correo,
       password: "", // En edición la contraseña es opcional
       rol: usuario.rol,
+      regionalId: usuario.regionalId ?? "",
+      centroId: usuario.centroId ?? "",
     });
     setEditing(usuario.id);
     document.getElementById("admin-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -314,7 +326,7 @@ export default function AdministracionPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const { nombre, correo, password, rol } = form;
+    const { nombre, correo, password, rol, regionalId, centroId } = form;
 
     if (!nombre.trim() || !correo.trim() || !rol) {
       showToast("error", "Por favor completa todos los campos requeridos.");
@@ -333,6 +345,8 @@ export default function AdministracionPage() {
           nombre: nombre.trim(),
           correo: correo.trim().toLowerCase(),
           rol,
+          regionalId: form.regionalId.trim(),
+          centroId: form.centroId.trim(),
         };
         if (password.trim()) {
           updatePayload.password = password.trim();
@@ -350,6 +364,8 @@ export default function AdministracionPage() {
           password: password.trim(),
           rol,
           activo: true,
+          regionalId: regionalId.trim(),
+          centroId: centroId.trim(),
         });
         setUsuarios((prev) => [nuevo, ...prev]);
         showToast("success", "Cuenta creada exitosamente.");
@@ -404,6 +420,13 @@ export default function AdministracionPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/admin/administracion/regionales-centros"
+            className="inline-flex items-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-sena-navy hover:bg-gray-50 transition-all self-start sm:self-auto"
+          >
+            <span>Regional / Centro</span>
+          </Link>
+
           <Link
             href="/admin/administracion/fichas"
             className="inline-flex items-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-sena-navy hover:bg-gray-50 transition-all self-start sm:self-auto"
@@ -570,6 +593,49 @@ export default function AdministracionPage() {
                     {r.label}
                   </option>
                 ))}
+              </select>
+              <ChevronDown
+                size={14}
+                className="absolute right-3 text-gray-400 pointer-events-none"
+                strokeWidth={2}
+              />
+            </FormField>
+
+            {/* Regional / Centro */}
+            <FormField label="Regional" icon={MapPin}>
+              <select
+                value={form.regionalId}
+                onChange={(e) => setForm((f) => ({ ...f, regionalId: e.target.value, centroId: "" }))}
+                className="w-full appearance-none rounded-xl border border-gray-200 bg-gray-50 pl-9 pr-8 py-2.5 text-sm font-medium text-sena-navy outline-none focus:border-sena-green focus:ring-2 focus:ring-sena-green/20 transition-all"
+              >
+                <option value="">No registrado</option>
+                {regionales.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.nombre}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={14}
+                className="absolute right-3 text-gray-400 pointer-events-none"
+                strokeWidth={2}
+              />
+            </FormField>
+
+            <FormField label="Centro de formación (opcional)" icon={MapPin}>
+              <select
+                value={form.centroId}
+                onChange={(e) => setForm((f) => ({ ...f, centroId: e.target.value }))}
+                className="w-full appearance-none rounded-xl border border-gray-200 bg-gray-50 pl-9 pr-8 py-2.5 text-sm font-medium text-sena-navy outline-none focus:border-sena-green focus:ring-2 focus:ring-sena-green/20 transition-all"
+              >
+                <option value="">No registrado</option>
+                {centros
+                  .filter((c) => form.regionalId !== "" && c.regionalId === form.regionalId)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
               </select>
               <ChevronDown
                 size={14}

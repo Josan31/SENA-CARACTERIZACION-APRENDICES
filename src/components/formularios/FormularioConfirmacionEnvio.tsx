@@ -7,6 +7,7 @@ import {
   FileCheck2,
   GraduationCap,
   HeartPulse,
+  Info,
   Lock,
   Send,
   User,
@@ -18,6 +19,7 @@ import React, { useState } from "react";
 export interface FormularioConfirmacionEnvioProps {
   onBack?: () => void;
   onSubmitSuccess?: (radicado: string) => void;
+  radicado?: string;
   initialData?: {
     nombre?: string;
     documento?: string;
@@ -32,46 +34,39 @@ export interface FormularioConfirmacionEnvioProps {
     vacunas?: string;
     ingresos?: string;
     apoyos?: string;
+    centro?: string;
   };
 }
 
 export default function FormularioConfirmacionEnvio({
   onBack,
   onSubmitSuccess,
+  radicado = "",
   initialData = {},
 }: FormularioConfirmacionEnvioProps) {
   const router = useRouter();
   const [veracidadAceptada, setVeracidadAceptada] = useState(true);
   const [habeasDataAceptado, setHabeasDataAceptado] = useState(true);
-  const [observaciones, setObservaciones] = useState(
-    "Requiero apoyo con beneficio de transporte municipal para asistir a jornada diurna.",
-  );
+  const [observaciones, setObservaciones] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showModal, setShowModal] = useState(false);
 
+  const SIN_DATOS = "No registrado";
+  const PENDIENTE_RADICADO = "Pendiente de radicado";
+  const tieneRadicado = radicado.trim() !== "";
   const data = {
-      nombre: initialData.nombre || "",
-    documento: initialData.documento || "C.C. 1061789456 (19 años)",
-    correo: initialData.correo || "valentinagomezmejia@misena.edu.co",
-    telefono: initialData.telefono || "3108924411",
-    acudiente:
-      initialData.acudiente || "María Elena Mejía (Madre - 3108924411)",
-    programa:
-      initialData.programa ||
-      "Tecnólogo en Programación de Software (Ficha 234567)",
-    centro: "Centro de Teleinformática y Producción Industrial - CTPI",
-    direccion:
-      initialData.direccion ||
-      "Cra 12 # 45-28 Barrio El Recuerdo, Popayán, Cauca (Estrato 2)",
-    eps:
-      initialData.eps ||
-      "Nueva EPS (Régimen Subsidiado - Sisbén A4) | Sin enfermedades crónicas",
-    vacunas:
-      initialData.vacunas || "Esquema COVID-19 Completo (3 Dosis Pfizer)",
-    ingresos:
-      initialData.ingresos ||
-      "4 personas en el hogar | Madre cabeza de familia | Menos de 1 SMMLV",
-    apoyos: initialData.apoyos || "Renta Joven / Apoyo de Alimentación SENA",
+    nombre: initialData.nombre || "",
+    documento: initialData.documento || "",
+    correo: initialData.correo || "",
+    telefono: initialData.telefono || "",
+    acudiente: initialData.acudiente || "",
+    programa: initialData.programa || "",
+    centro: initialData.centro || "",
+    direccion: initialData.direccion || initialData.municipio || "",
+    eps: initialData.eps || "",
+    vacunas: initialData.vacunas || "",
+    ingresos: initialData.ingresos || "",
+    apoyos: initialData.apoyos || "",
   };
 
   const isFormValid = veracidadAceptada && habeasDataAceptado;
@@ -90,7 +85,7 @@ export default function FormularioConfirmacionEnvio({
   const handleConfirmModal = () => {
     setShowModal(false);
     if (onSubmitSuccess) {
-      onSubmitSuccess("RAD-SENA-2026-789412");
+      onSubmitSuccess(radicado.trim());
     } else {
       router.push("/aprendiz/resultados");
     }
@@ -225,21 +220,21 @@ export default function FormularioConfirmacionEnvio({
             <div className="text-[11px] space-y-1 text-slate-700">
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Aprendiz:</strong>
-                <span>{data.nombre}</span>
+                <span>{data.nombre || SIN_DATOS}</span>
               </div>
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Documento:</strong>
-                <span>{data.documento}</span>
+                <span>{data.documento || SIN_DATOS}</span>
               </div>
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Contacto:</strong>
                 <span>
-                  {data.correo} | {data.telefono}
+                  {data.correo || SIN_DATOS} | {data.telefono || SIN_DATOS}
                 </span>
               </div>
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Acudiente:</strong>
-                <span className="truncate max-w-[200px]">{data.acudiente}</span>
+                <span className="truncate max-w-[200px]">{data.acudiente || SIN_DATOS}</span>
               </div>
             </div>
           </article>
@@ -259,15 +254,15 @@ export default function FormularioConfirmacionEnvio({
             <div className="text-[11px] space-y-1 text-slate-700">
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Programa:</strong>
-                <span className="truncate max-w-[220px]">{data.programa}</span>
+                <span className="truncate max-w-[220px]">{data.programa || SIN_DATOS}</span>
               </div>
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Centro:</strong>
-                <span className="truncate max-w-[220px]">{data.centro}</span>
+                <span className="truncate max-w-[220px]">{data.centro || SIN_DATOS}</span>
               </div>
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Residencia:</strong>
-                <span className="truncate max-w-[220px]">{data.direccion}</span>
+                <span className="truncate max-w-[220px]">{data.direccion || SIN_DATOS}</span>
               </div>
             </div>
           </article>
@@ -287,11 +282,11 @@ export default function FormularioConfirmacionEnvio({
             <div className="text-[11px] space-y-1 text-slate-700">
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Seguridad Social:</strong>
-                <span className="truncate max-w-[220px]">{data.eps}</span>
+                <span className="truncate max-w-[220px]">{data.eps || SIN_DATOS}</span>
               </div>
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Vacunación:</strong>
-                <span>{data.vacunas}</span>
+                <span>{data.vacunas || SIN_DATOS}</span>
               </div>
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Salud Sexual:</strong>
@@ -315,11 +310,11 @@ export default function FormularioConfirmacionEnvio({
             <div className="text-[11px] space-y-1 text-slate-700">
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Hogar:</strong>
-                <span className="truncate max-w-[220px]">{data.ingresos}</span>
+                <span className="truncate max-w-[220px]">{data.ingresos || SIN_DATOS}</span>
               </div>
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Apoyos Recibidos:</strong>
-                <span className="truncate max-w-[220px]">{data.apoyos}</span>
+                <span className="truncate max-w-[220px]">{data.apoyos || SIN_DATOS}</span>
               </div>
               <div className="flex justify-between">
                 <strong className="text-sena-navy">Ocupación:</strong>
@@ -425,26 +420,28 @@ export default function FormularioConfirmacionEnvio({
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-in fade-in">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-xl space-y-4">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-sena-green">
-              <CheckCircle2 size={32} />
+            <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${tieneRadicado ? "bg-emerald-100 text-sena-green" : "bg-amber-50 text-amber-600"}`}>
+              {tieneRadicado ? <CheckCircle2 size={32} /> : <Info size={32} />}
             </div>
             <h3 className="text-lg font-black text-sena-navy">
-              ¡Caracterización Radicada con Éxito!
+              {tieneRadicado ? "Caracterización enviada" : PENDIENTE_RADICADO}
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Tu encuesta ha sido recibida y registrada con el número de
-              radicado oficial{" "}
-              <strong className="text-sena-green-dark">
-                RAD-SENA-2026-789412
-              </strong>
-              . Puedes descargar tu comprobante a continuación.
+              {tieneRadicado ? (
+                <>
+                  Número de radicado oficial{" "}
+                  <strong className="text-sena-green-dark">{radicado.trim()}</strong>.
+                </>
+              ) : (
+                <>No hay un radicado real. No se emite comprobante oficial.</>
+              )}
             </p>
             <button
               type="button"
               onClick={handleConfirmModal}
               className="w-full rounded-full bg-gradient-to-r from-sena-green to-sena-green-dark px-4 py-2.5 text-xs font-bold text-white shadow-md hover:opacity-95 transition-opacity cursor-pointer"
             >
-              Ver Comprobante de Radicación
+              {tieneRadicado ? "Ver Comprobante de Radicación" : PENDIENTE_RADICADO}
             </button>
           </div>
         </div>

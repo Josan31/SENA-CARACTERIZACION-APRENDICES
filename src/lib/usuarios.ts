@@ -13,6 +13,10 @@ export interface Usuario {
   correo: string;
   rol: 'admin' | 'lider_bienestar' | 'coordinacion' | 'direccion_regional' | 'calidad' | string;
   activo: boolean;
+  regionalId?: string | null;
+  centroId?: string | null;
+  regional?: string | null;
+  centro?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -23,6 +27,8 @@ export interface CreateUsuarioInput {
   password: string;
   rol: string;
   activo?: boolean;
+  regionalId?: string;
+  centroId?: string;
 }
 
 export interface UpdateUsuarioInput {
@@ -31,6 +37,8 @@ export interface UpdateUsuarioInput {
   password?: string;
   rol?: string;
   activo?: boolean;
+  regionalId?: string;
+  centroId?: string;
 }
 
 export const ROLES_CATALOG = ADMIN_ROLE_VALUES.map((value) => ({

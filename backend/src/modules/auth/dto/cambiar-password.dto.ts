@@ -9,7 +9,7 @@ import {
 export class CambiarPasswordDto {
   @ApiProperty({
     description: 'Contraseña actual del usuario',
-    example: 'Sena2026*Segura',
+    example: 'Contraseña actual',
   })
   @IsString({ message: 'La contraseña actual debe ser una cadena de texto' })
   @IsNotEmpty({ message: 'La contraseña actual es obligatoria' })
@@ -17,7 +17,7 @@ export class CambiarPasswordDto {
 
   @ApiProperty({
     description: 'Nueva contraseña de acceso',
-    example: 'Sena2026*Nueva',
+    example: 'Contraseña nueva segura',
     minLength: 8,
     maxLength: 72,
   })

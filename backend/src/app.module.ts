@@ -11,6 +11,7 @@ import { SaludModule } from './modules/salud/salud.module.js';
 import { ReportesModule } from './modules/reportes/reportes.module.js';
 import { EstadisticasModule } from './modules/estadisticas/estadisticas.module.js';
 import { UsuariosModule } from './modules/usuarios/usuarios.module.js';
+import { RegionalCentroModule } from './modules/regional-centro/regional-centro.module.js';
 import { AuditoriaModule } from './modules/auditoria/auditoria.module.js';
 import { HistorialModule } from './modules/historial/historial.module.js';
 import { AppController } from './app.controller.js';
@@ -35,6 +36,7 @@ import { AppService } from './app.service.js';
     ReportesModule,
     EstadisticasModule,
     UsuariosModule,
+    RegionalCentroModule,
   ],
   controllers: [AppController],
   providers: [AppService],

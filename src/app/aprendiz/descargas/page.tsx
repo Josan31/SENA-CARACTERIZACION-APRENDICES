@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import {
   ChevronLeft,
@@ -20,6 +20,7 @@ import {
 import { descargarReportePDF } from "@/lib/descargarReportePDF";
 import { getRespuestasModulo } from "@/lib/formulariosStore";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { obtenerMiCaracterizacion, type CaracterizacionDetalle } from "@/lib/caracterizacion";
 import GraficosVectorialesAccesibles from "@/components/reportes/GraficosVectorialesAccesibles";
 import GraficosIndividualesPreguntas from "@/components/reportes/GraficosIndividualesPreguntas";
 
@@ -32,6 +33,7 @@ export default function DescargarResultadosPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [caracterizacion, setCaracterizacion] = useState<CaracterizacionDetalle | null>(null);
 
   const [sections, setSections] = useState({
     basica: true,
@@ -50,24 +52,30 @@ export default function DescargarResultadosPage() {
     }));
   };
 
+  useEffect(() => {
+    let activo = true;
+    obtenerMiCaracterizacion()
+      .then((res) => { if (activo) setCaracterizacion(res.caracterizacion); })
+      .catch(() => { if (activo) setCaracterizacion(null); });
+    return () => { activo = false; };
+  }, []);
+
   const respBasica = getRespuestasModulo("basica");
   const respSalud = getRespuestasModulo("salud");
   const respSocio = getRespuestasModulo("socioeconomica");
   const respFormativo = getRespuestasModulo("formativo");
 
   const datosAprendiz = {
-    nombre: respBasica?.nombre || user?.nombre || "",
-    documento: respBasica?.numDoc || user?.numeroDocumento || "1061789456",
-    tipoDoc: respBasica?.tipoDoc?.split(" - ")[0] || user?.tipoDocumento || "C.C.",
-    programa: user?.programa || "Tecnólogo en Análisis y Desarrollo de Software (ADSO)",
-    ficha: user?.ficha || "2670142",
+    nombre: respBasica?.nombre || caracterizacion?.aprendiz?.nombreCompleto || user?.nombre || "",
+    documento: respBasica?.numDoc || caracterizacion?.aprendiz?.numeroDocumento || user?.numeroDocumento || "",
+    tipoDoc: respBasica?.tipoDoc?.split(" - ")[0] || caracterizacion?.aprendiz?.tipoDocumento?.valor?.split(" - ")[0] || user?.tipoDocumento || "",
+    programa: user?.programa || "",
+    ficha: user?.ficha || "",
     centro: user?.centro || "",
-    radicado: "RAD-SENA-2026-789412",
-    fechaRadicado: new Date().toLocaleDateString("es-CO", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    }),
+    radicado: caracterizacion?.radicado || "",
+    fechaRadicado: caracterizacion?.fecha
+      ? new Date(caracterizacion.fecha).toLocaleDateString("es-CO", { year: "numeric", month: "long", day: "numeric" })
+      : "",
   };
 
   // Descargar PDF con react-pdf en cliente
@@ -104,41 +112,47 @@ export default function DescargarResultadosPage() {
 
   // Descargar texto plano estructurado (.txt) para reporte ejecutivo
   const handleDescargarTxt = () => {
+    const SIN_DATOS = "No registrado";
+    const valor = (v: unknown) => {
+      const s = v === undefined || v === null ? "" : String(v).trim();
+      return s || SIN_DATOS;
+    };
+    const documentoTipo = [datosAprendiz.tipoDoc, datosAprendiz.documento].filter(Boolean).join(" ") || SIN_DATOS;
     const contenido = `=====================================================
 SERVICIO NACIONAL DE APRENDIZAJE - SENA
 REPORTE EJECUTIVO DE CARACTERIZACIÓN (SOLO TEXTO)
-Fecha: ${datosAprendiz.fechaRadicado}
-Radicado: ${datosAprendiz.radicado}
+Fecha: ${valor(datosAprendiz.fechaRadicado)}
+Radicado: ${datosAprendiz.radicado?.trim() || "Pendiente de radicado"}
 =====================================================
 
 1. IDENTIFICACIÓN DEL APRENDIZ
 -----------------------------------------------------
-Nombre Completo: ${datosAprendiz.nombre}
-Tipo y Número de Documento: ${datosAprendiz.tipoDoc} ${datosAprendiz.documento}
-Ficha de Caracterización: ${datosAprendiz.ficha}
-Programa Académico: ${datosAprendiz.programa}
-Centro de Formación: ${datosAprendiz.centro}
+Nombre Completo: ${valor(datosAprendiz.nombre)}
+Tipo y Número de Documento: ${documentoTipo}
+Ficha de Caracterización: ${valor(datosAprendiz.ficha)}
+Programa Académico: ${valor(datosAprendiz.programa)}
+Centro de Formación: ${valor(datosAprendiz.centro)}
 
 2. RESUMEN EN SALUD Y CONDICIÓN FÍSICA
 -----------------------------------------------------
-• Régimen de Afiliación: ${respSalud?.regimenSalud || "Subsidiado"} (${respSalud?.eps || "EPS Sanitas"})
-• Clasificación Sisbén IV: ${respSalud?.grupoSisben || "Grupo B (Pobreza moderada)"}
-• Estado Clínico: Sin discapacidades reportadas. Esquema biológico al día.
-• Aptitud Física: Apto sin restricciones operativas.
+• Régimen de Afiliación: ${valor(respSalud?.regimenSalud)}
+• EPS: ${valor(respSalud?.eps)}
+• Clasificación Sisbén IV: ${valor(respSalud?.grupoSisben)}
+• Discapacidad: ${valor(respSalud?.tieneDiscapacidad)}
+• Enfermedad crónica: ${valor(respSalud?.enfermedadCronica)}
+• Medicamentos: ${valor(respSalud?.tomaMedicamentos)}
 
 3. RESUMEN DE CONDICIÓN SOCIOECONÓMICA Y HOGAR
 -----------------------------------------------------
-• Estrato Residencial: ${respBasica?.estrato || "Estrato 2"}
-• Jefatura del Hogar: ${respSocio?.jefaturaHogar || "Madre cabeza de hogar"}
-• Rango de Ingresos: ${respSocio?.rangoIngresosMensuales || "Entre 1 y 2 SMMLV"}
-• Ocupación Actual: ${respSocio?.trabajaActualmente || "Dedicación exclusiva a estudio en SENA"}
-• Beneficios Institucionales: Cumple criterios para apoyo de sostenimiento FIC y subsidio de transporte.
+• Estrato Residencial: ${valor(respBasica?.estrato)}
+• Jefatura del Hogar: ${valor(respSocio?.jefaturaHogar)}
+• Rango de Ingresos: ${valor(respSocio?.rangoIngresosMensuales)}
+• Ocupación Actual: ${valor(respSocio?.trabajaActualmente)}
+• Beneficios Institucionales: ${valor(respSocio?.apoyosEstatales)}
 
 4. DICTAMEN EJECUTIVO Y RECOMENDACIONES DE BIENESTAR
 -----------------------------------------------------
-1. Priorizar en las convocatorias de apoyos de sostenimiento regular o FIC.
-2. Acompañamiento preventivo en salud mental y bienestar integral.
-3. Facilitar acceso a material de conectividad e inducción a la biblioteca virtual SENA.
+${SIN_DATOS}
 
 =====================================================
 Reporte generado conforme a la normatividad de Habeas Data (Ley 1581 de 2012).
@@ -149,8 +163,8 @@ Reporte generado conforme a la normatividad de Habeas Data (Ley 1581 de 2012).
     const link = document.createElement("a");
     link.href = url;
     const fechaHoy = new Date().toISOString().split("T")[0];
-    const docLimpio = datosAprendiz.documento.replace(/[^a-zA-Z0-9]/g, "");
-    link.download = `reporte_ejecutivo_${docLimpio}_${fechaHoy}.txt`;
+    const docLimpio = (datosAprendiz.documento || "").replace(/[^a-zA-Z0-9]/g, "");
+    link.download = `reporte_ejecutivo_${docLimpio || "sin-documento"}_${fechaHoy}.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -158,11 +172,16 @@ Reporte generado conforme a la normatividad de Habeas Data (Ley 1581 de 2012).
   };
 
   const copiarTextoResumen = () => {
-    const resumen = `REPORTE EJECUTIVO SENA - ${datosAprendiz.nombre} (${datosAprendiz.documento})
-Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
-• Salud: EPS ${respSalud?.eps || "Sanitas"} (${respSalud?.regimenSalud || "Subsidiado"}) - Apto sin restricciones.
-• Socioeconómico: Estrato ${respBasica?.estrato || "2"}, Jefatura ${respSocio?.jefaturaHogar || "Madre"}, Ingresos ${respSocio?.rangoIngresosMensuales || "1-2 SMMLV"}.
-• Dictamen: Prioritario para apoyos de sostenimiento FIC y bienestar.`;
+    const SIN_DATOS = "No registrado";
+    const valor = (v: unknown) => {
+      const s = v === undefined || v === null ? "" : String(v).trim();
+      return s || SIN_DATOS;
+    };
+    const resumen = `REPORTE EJECUTIVO SENA - ${valor(datosAprendiz.nombre)} (${valor(datosAprendiz.documento)})
+Ficha: ${valor(datosAprendiz.ficha)} - ${valor(datosAprendiz.programa)}
+• Salud: EPS ${valor(respSalud?.eps)} (${valor(respSalud?.regimenSalud)})
+• Socioeconómico: Estrato ${valor(respBasica?.estrato)}, Jefatura ${valor(respSocio?.jefaturaHogar)}, Ingresos ${valor(respSocio?.rangoIngresosMensuales)}.
+• Radicado: ${datosAprendiz.radicado?.trim() || "Pendiente de radicado"}`;
 
     navigator.clipboard.writeText(resumen);
     setCopiado(true);
@@ -194,7 +213,7 @@ Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
   ];
 
   return (
-    <main className="min-h-screen w-full bg-[#f1f9fc] px-4 py-6 text-[#173b63] sm:px-6 lg:px-10">
+    <main className="min-h-full w-full bg-[#f1f9fc] px-4 py-6 text-[#173b63] sm:px-6 lg:px-10">
       <div className="mx-auto w-full max-w-[1500px]">
 
         {/* ── ENCABEZADO DE PÁGINA ── */}
@@ -364,17 +383,17 @@ Ficha: ${datosAprendiz.ficha} - ${datosAprendiz.programa}
                 <div className="space-y-3 text-xs text-slate-700 leading-relaxed font-sans">
                   <div className="bg-white/80 p-3.5 rounded-xl border border-emerald-100/70">
                     <strong className="text-sena-navy block mb-1">1. Salud y Seguridad Social:</strong>
-                    Afiliación activa a <strong>EPS {respSalud?.eps || "Sanitas"}</strong> bajo régimen {respSalud?.regimenSalud || "Subsidiado"} con clasificación en {respSalud?.grupoSisben || "Sisbén IV Grupo B"}. No registra enfermedades crónicas ni incompatibilidades físicas para el desarrollo de actividades formativas.
+                    EPS: <strong>{respSalud?.eps || "No registrado"}</strong>; régimen: {respSalud?.regimenSalud || "No registrado"}; clasificación: {respSalud?.grupoSisben || "No registrado"}; discapacidad: {respSalud?.tieneDiscapacidad || "No registrado"}; enfermedad crónica: {respSalud?.enfermedadCronica || "No registrado"}.
                   </div>
 
                   <div className="bg-white/80 p-3.5 rounded-xl border border-emerald-100/70">
                     <strong className="text-sena-navy block mb-1">2. Condición Socioeconómica y Vulnerabilidad:</strong>
-                    Residente en vivienda de <strong>Estrato {respBasica?.estrato || "2"}</strong> con jefatura de hogar femenina. Núcleo con ingresos familiares entre 1 y 2 SMMLV. Dedicación de tiempo completo a la formación SENA sin empleo formal activo.
+                    Estrato: <strong>{respBasica?.estrato || "No registrado"}</strong>; jefatura del hogar: {respSocio?.jefaturaHogar || "No registrado"}; ingresos: {respSocio?.rangoIngresosMensuales || "No registrado"}; ocupación: {respSocio?.trabajaActualmente || "No registrado"}.
                   </div>
 
                   <div className="bg-white/80 p-3.5 rounded-xl border border-emerald-100/70">
                     <strong className="text-sena-navy block mb-1">3. Dictamen y Beneficios de Bienestar al Aprendiz:</strong>
-                    Apto con prioridad alta para asignación de <strong>Apoyo de Sostenimiento FIC</strong>, auxilio de transporte intermunicipal y participación en programas de alimentación escolar.
+                    Apoyos registrados: {respSocio?.apoyosEstatales || "No registrado"}.
                   </div>
                 </div>
               </div>

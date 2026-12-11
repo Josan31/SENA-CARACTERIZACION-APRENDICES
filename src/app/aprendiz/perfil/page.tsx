@@ -13,7 +13,6 @@ import {
   GraduationCap,
   Heart,
   Mail,
-  MapPin,
   Pencil,
   Phone,
   ShieldCheck,
@@ -29,13 +28,26 @@ import {
 } from "lucide-react";
 import { MiCaracterizacionResponse } from "@/lib/caracterizacion";
 import { getCaracterizacionCachedSync, fetchCaracterizacionSWR, invalidarCacheCaracterizacion } from "@/lib/cacheCaracterizacion";
-import { getUser } from "@/lib/auth";
+import { getToken, getUser, saveSession } from "@/lib/auth";
+import type { UserAccount } from "@/lib/users";
 import { apiClient } from "@/lib/api-client";
+import { listarCentros, listarRegionales, type CentroOpcion, type RegionalOpcion } from "@/lib/regional-centro";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { InlineEditSection } from "@/components/profile/InlineEditSection";
 
 const NO_REGISTRADO = "No registrado";
-const NOTA_ADMIN = "Para cambiarlo, contacta al administrador.";
+/** Mensaje para campos que ESTE usuario no puede cambiar. */
+const NOTA_ADMINISTRADOR = "Este dato solo lo puede cambiar un administrador";
+
+function fechaDia(valor?: string | null): string {
+  if (!valor) return "";
+  const s = String(valor);
+  const m = s.match(/^\d{4}-\d{2}-\d{2}/);
+  if (m) return m[0];
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return "";
+  return d.toISOString().slice(0, 10);
+}
 
 function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
@@ -82,6 +94,8 @@ export default function PerfilAprendizPage() {
   const [data, setData] = useState<MiCaracterizacionResponse | null>(() => getCaracterizacionCachedSync());
   const [loading, setLoading] = useState(() => !getCaracterizacionCachedSync());
   const [error, setError] = useState<string | null>(null);
+  const [regionales, setRegionales] = useState<RegionalOpcion[]>([]);
+  const [centros, setCentros] = useState<CentroOpcion[]>([]);
 
   const cargar = useCallback(async () => {
     setLoading(true);
@@ -106,6 +120,8 @@ export default function PerfilAprendizPage() {
         if (activo) setError("No pudimos cargar tus datos del perfil. Inténtalo de nuevo.");
       }
     })();
+    listarRegionales().then((r) => { if (activo) setRegionales(r); }).catch(() => { if (activo) setRegionales([]); });
+    listarCentros().then((c) => { if (activo) setCentros(c); }).catch(() => { if (activo) setCentros([]); });
     return () => {
       activo = false;
     };
@@ -136,10 +152,6 @@ export default function PerfilAprendizPage() {
   const nombreMostrado = aprendiz?.nombreCompleto || user?.nombre || NO_REGISTRADO;
   const docTipo = aprendiz?.tipoDocumento?.valor || user?.tipoDocumento || NO_REGISTRADO;
   const docNum = aprendiz?.numeroDocumento || user?.numeroDocumento || NO_REGISTRADO;
-  const fechaNac = aprendiz?.fechaNacimiento
-    ? new Date(aprendiz.fechaNacimiento).toLocaleDateString("es-CO", { year: "numeric", month: "long", day: "numeric" })
-    : NO_REGISTRADO;
-
   let edadTexto = NO_REGISTRADO;
   if (aprendiz?.fechaNacimiento) {
     const diff = Date.now() - new Date(aprendiz.fechaNacimiento).getTime();
@@ -151,7 +163,12 @@ export default function PerfilAprendizPage() {
 
   // Guardar cambios por NestJS y refrescar sin recargar la página
   async function patchPerfil(payload: Record<string, unknown>) {
-    await apiClient.patch("/auth/perfil", payload);
+    const res = await apiClient.patch<UserAccount>("/auth/perfil", payload);
+    const token = getToken();
+    if (token) {
+      const actualSesion = (getUser() ?? {}) as UserAccount;
+      saveSession(token, { ...actualSesion, ...(res ?? {}) });
+    }
     await recargar();
   }
 
@@ -167,7 +184,7 @@ export default function PerfilAprendizPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-[#f3faf7] px-4 py-6 sm:px-6 lg:px-8 font-primary">
+    <main className="min-h-full bg-[#f3faf7] px-4 py-6 sm:px-6 lg:px-8 font-primary">
       <div className="mx-auto max-w-6xl">
         <div className="mb-5 flex items-center justify-between gap-3">
           <Link href="/aprendiz" className="inline-flex items-center gap-2 rounded-full border border-[#dcefe7] bg-white px-4 py-2 text-xs font-bold text-[#174d4b] shadow-sm hover:bg-slate-50 transition-all cursor-pointer">
@@ -259,21 +276,36 @@ export default function PerfilAprendizPage() {
                 {/* Columna izquierda */}
                 <div className="space-y-6">
                   {activeTab === "personal" && (
+                    <InlineEditSection
+                      title="Datos personales"
+                      icon={<UserRound size={16} />}
+                      onSave={async (v) => {
+                        await patchPerfil({
+                          nombre: (v.nombre ?? "").trim(),
+                          fechaNacimiento: (v.fechaNacimiento ?? "").trim(),
+                        });
+                      }}
+                      fields={[
+                        { name: "nombre", label: "Nombre completo", value: nombreMostrado === NO_REGISTRADO ? "" : nombreMostrado, maxLength: 150 },
+                        { name: "tipoDocumento", label: "Tipo de documento", value: docTipo === NO_REGISTRADO ? "" : docTipo, readOnly: true, nota: NOTA_ADMINISTRADOR },
+                        { name: "numeroDocumento", label: "Número de documento", value: docNum === NO_REGISTRADO ? "" : docNum, readOnly: true, nota: NOTA_ADMINISTRADOR },
+                        { name: "fechaNacimiento", label: "Fecha de nacimiento", value: aprendiz?.fechaNacimiento ? fechaDia(aprendiz.fechaNacimiento) : (user?.fechaNacimiento ? fechaDia(user.fechaNacimiento) : ""), type: "date" },
+                        { name: "rol", label: "Rol", value: "Aprendiz", readOnly: true, nota: NOTA_ADMINISTRADOR },
+                      ]}
+                    />
+                  )}
+
+                  {activeTab === "personal" && (
                     <section className="rounded-2xl border border-[#e0f1ee] bg-white p-5 shadow-xs">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <SectionHeader icon={<UserRound size={16} />} title="Información de Identidad" />
-                        <button type="button" onClick={irAFormulario} className="inline-flex items-center gap-1.5 rounded-full border border-[#b8ead4] bg-white px-3 py-1.5 text-xs font-bold text-[#087d4b] hover:bg-emerald-50 transition-all"><Pencil size={12} />Editar</button>
                       </div>
                       <div className="divide-y divide-[#edf5f3]">
-                        <InfoRow icon={<FileText size={15} />} label="Tipo de documento" value={docTipo} />
-                        <InfoRow icon={<FileText size={15} />} label="Número de documento" value={docNum} />
-                        <InfoRow icon={<CalendarDays size={15} />} label="Fecha de nacimiento" value={fechaNac} />
                         <InfoRow icon={<Clock3 size={15} />} label="Edad" value={edadTexto} />
                         <InfoRow icon={<UsersRound size={15} />} label="Sexo biológico" value={aprendiz?.sexo?.valor || NO_REGISTRADO} />
                         <InfoRow icon={<Heart size={15} />} label="Estado civil" value={aprendiz?.estadoCivil?.valor || NO_REGISTRADO} />
                         <InfoRow icon={<Star size={15} />} label="Comunidad LGBTIQ+" value={siNo(aprendiz?.seReconoceLgbtiq)} />
                       </div>
-                      <p className="mt-3 text-[11px] text-slate-400">Documento, tipo de documento y rol: {NOTA_ADMIN} Los datos de identidad se ajustan desde Actualizar Caracterización.</p>
                     </section>
                   )}
 
@@ -290,7 +322,7 @@ export default function PerfilAprendizPage() {
                       fields={[
                         { name: "contactoEmergenciaNombre", label: "Nombre de acudiente", value: contactoNombre, maxLength: 150 },
                         { name: "contactoEmergenciaTelefono", label: "Teléfono acudiente", value: contactoTelefono, type: "tel", maxLength: 30 },
-                        { name: "parentesco", label: "Parentesco", value: aprendiz?.contactoEmergenciaParentesco?.valor || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMIN },
+                        { name: "parentesco", label: "Parentesco", value: aprendiz?.contactoEmergenciaParentesco?.valor || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMINISTRADOR },
                       ]}
                     />
                   )}
@@ -304,15 +336,36 @@ export default function PerfilAprendizPage() {
                         if (v.telefono !== undefined) payload.telefono = v.telefono.trim();
                         if (v.correoPersonal !== undefined) payload.correoPersonal = v.correoPersonal.trim();
                         if (v.direccion !== undefined) payload.direccion = v.direccion.trim();
+                        if (v.regionalId !== undefined) payload.regionalId = v.regionalId.trim();
+                        if (v.centroId !== undefined) payload.centroId = v.centroId.trim();
                         await patchPerfil(payload);
                       }}
                       fields={[
                         { name: "correoPersonal", label: "Correo personal", value: correoPersonal, type: "email", maxLength: 100 },
-                        { name: "correoInstitucional", label: "Correo institucional", value: correoInstitucional || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMIN },
+                        { name: "correoInstitucional", label: "Correo institucional", value: correoInstitucional || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMINISTRADOR },
                         { name: "telefono", label: "Teléfono de contacto", value: telefonoAprendiz, type: "tel", maxLength: 30 },
                         { name: "direccion", label: "Dirección de residencia", value: localizacion?.direccion || "", maxLength: 200 },
-                        { name: "ciudad", label: "Ciudad / Municipio", value: localizacion?.ciudad?.valor || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMIN },
-                        { name: "estrato", label: "Estrato socioeconómico", value: localizacion?.estrato?.valor || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMIN },
+                        { name: "ciudad", label: "Ciudad / Municipio", value: localizacion?.ciudad?.valor || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMINISTRADOR },
+                        { name: "estrato", label: "Estrato socioeconómico", value: localizacion?.estrato?.valor || NO_REGISTRADO, readOnly: true, nota: NOTA_ADMINISTRADOR },
+                        {
+                          name: "regionalId",
+                          label: "Regional",
+                          value: user?.regionalId || "",
+                          displayValue: (user?.regional as string) || NO_REGISTRADO,
+                          type: "select",
+                          placeholder: NO_REGISTRADO,
+                          options: regionales.map((r) => ({ value: r.id, label: r.nombre })),
+                        },
+                        {
+                          name: "centroId",
+                          label: "Centro de formación",
+                          value: user?.centroId || "",
+                          displayValue: (user?.centro as string) || NO_REGISTRADO,
+                          type: "select",
+                          placeholder: NO_REGISTRADO,
+                          dependsOn: "regionalId",
+                          options: centros.map((c) => ({ value: c.id, label: c.nombre, regionalId: c.regionalId })),
+                        },
                       ]}
                     />
                   )}
@@ -346,7 +399,7 @@ export default function PerfilAprendizPage() {
                         <InfoRow icon={<BriefcaseBusiness size={15} />} label="Formación previa SENA" value={siNo(perfil?.formacionPreviaSena)} />
                         <InfoRow icon={<Star size={15} />} label="Motivación de ingreso" value={perfil?.motivacion?.valor || NO_REGISTRADO} />
                       </div>
-                      <p className="mt-3 text-[11px] text-slate-400">Programa y ficha: {NOTA_ADMIN}</p>
+                      <p className="mt-3 text-[11px] text-slate-400">Programa y ficha: {NOTA_ADMINISTRADOR}</p>
                     </section>
                   )}
 
