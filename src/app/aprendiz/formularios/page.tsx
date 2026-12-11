@@ -495,7 +495,7 @@ function AprendizFormulariosContent() {
   // ════════════════════════════════════════════════════════════════════════
   if (selectedForm !== null) {
     return (
-      <div className="min-h-screen w-full bg-[#edf5f7] p-4 sm:p-6 md:p-10 font-primary">
+      <div className="min-h-full w-full bg-[#edf5f7] p-4 sm:p-6 md:p-10 font-primary">
         <div className="max-w-6xl mx-auto space-y-6">
           {/* Barra Superior de Retorno */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm border border-slate-200">
@@ -975,7 +975,7 @@ export default function AprendizFormulariosPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#edf5f7]">
+        <div className="flex min-h-full items-center justify-center bg-[#edf5f7]">
           <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#008f4c] border-t-transparent" />
         </div>
       }

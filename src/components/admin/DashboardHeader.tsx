@@ -3,7 +3,6 @@
 // Íconos de lucide para acciones y campos del modal de perfil
 import {
   ChevronDown,
-  GraduationCap,
   Mail,
   MapPin,
   Phone,
@@ -70,9 +69,11 @@ function InitialsAvatar({ initials, size = "lg" }: { initials: string; size?: "s
   );
 }
 
+const NO_REGISTRADO = "No registrado";
+
 // Contenido completo del modal de perfil del administrador
-function ProfileModal({ nombre, correo, rol, centro, initials }: {
-  nombre: string; correo: string; rol: string; centro: string; initials: string;
+function ProfileModal({ nombre, correo, rol, centro, regional, telefono, initials }: {
+  nombre: string; correo: string; rol: string; centro: string; regional: string; telefono: string; initials: string;
 }) {
   return (
     <div className="space-y-6 pt-2">
@@ -95,12 +96,11 @@ function ProfileModal({ nombre, correo, rol, centro, initials }: {
       <Separator className="bg-gray-100" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <ProfileRow icon={Mail} label="Correo" value={correo} />
-        <ProfileRow icon={Phone} label="Teléfono" value="+57 (602) 824 7654" />
-        <ProfileRow icon={MapPin} label="Sede" value="Popayán, Cauca - Colombia" />
-        <ProfileRow icon={GraduationCap} label="Dependencia" value="Bienestar al Aprendiz" />
-        <ProfileRow icon={UserCircle} label="Cargo" value={rol} />
-        <ProfileRow icon={Settings} label="Centro" value={centro || "—"} />
+        <ProfileRow icon={Mail} label="Correo" value={correo || NO_REGISTRADO} />
+        <ProfileRow icon={Phone} label="Teléfono" value={telefono || NO_REGISTRADO} />
+        <ProfileRow icon={MapPin} label="Regional" value={regional || NO_REGISTRADO} />
+        <ProfileRow icon={Settings} label="Centro" value={centro || NO_REGISTRADO} />
+        <ProfileRow icon={UserCircle} label="Cargo" value={rol || NO_REGISTRADO} />
       </div>
 
       <Separator className="bg-gray-100" />
@@ -108,9 +108,9 @@ function ProfileModal({ nombre, correo, rol, centro, initials }: {
       {/* Estadísticas rápidas del panel */}
       <div className="grid grid-cols-3 divide-x divide-gray-100 rounded-xl bg-gray-50 px-2 py-3 text-center">
         {[
-          { label: "Aprendices", value: "250" },
-          { label: "Módulos", value: "10" },
-          { label: "Cobertura", value: "88%" },
+          { label: "Aprendices", value: "Sin datos" },
+          { label: "Módulos", value: "Sin datos" },
+          { label: "Cobertura", value: "Sin datos" },
         ].map(({ label, value }) => (
           <div key={label} className="px-3">
             <p className="text-base font-extrabold text-sena-navy">{value}</p>
@@ -139,11 +139,13 @@ export default function DashboardHeader() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   const user = useCurrentUser();
-  const nombre   = user?.nombre?.trim() || "—";
-  const correo   = user?.correo  ?? "—";
-  const centro   = user?.centro  ?? "";
+  const nombre   = user?.nombre?.trim() || NO_REGISTRADO;
+  const correo   = user?.correo  || NO_REGISTRADO;
+  const centro   = user?.centro  || "";
+  const regional = user?.regional || "";
+  const telefono = user?.telefono || "";
   const rol      = rolLabel(user?.rol);
-  const initials = getInitials(nombre);
+  const initials = getInitials(nombre === NO_REGISTRADO ? "A" : nombre);
 
   return (
     <>
@@ -232,7 +234,7 @@ export default function DashboardHeader() {
               Información personal y de formación registrada en CARACTERIZA.
             </DialogDescription>
           </DialogHeader>
-          <ProfileModal nombre={nombre} correo={correo} rol={rol} centro={centro} initials={initials} />
+          <ProfileModal nombre={nombre} correo={correo} rol={rol} centro={centro} regional={regional} telefono={telefono} initials={initials} />
         </DialogContent>
       </Dialog>
     </>

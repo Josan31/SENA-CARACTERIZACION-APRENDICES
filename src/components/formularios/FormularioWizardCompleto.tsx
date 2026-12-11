@@ -20,7 +20,7 @@ export type WizardStep =
 
 export default function FormularioWizardCompleto() {
   const [currentStep, setCurrentStep] = useState<WizardStep>("consentimiento");
-  const [radicadoGenerado, setRadicadoGenerado] = useState("RAD-SENA-2026-789412");
+  const [radicadoGenerado, setRadicadoGenerado] = useState("");
 
   const goToStep = (step: WizardStep) => {
     setCurrentStep(step);

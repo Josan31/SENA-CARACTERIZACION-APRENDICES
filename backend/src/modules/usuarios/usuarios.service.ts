@@ -6,13 +6,42 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import bcrypt from 'bcrypt';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import { PRISMA_TRANSACTION_OPTIONS } from '../../database/prisma.constants.js';
 import type { JwtPayload } from '../../common/strategies/jwt.strategy.js';
+import { ROLES } from '../../common/constants/roles.constant.js';
+import { validarRegionalCentro } from '../regional-centro/regional-centro.service.js';
 import {
   ACCIONES_AUDITORIA,
   ENTIDADES_AUDITORIA,
 } from '../auditoria/auditoria.constants.js';
+
+// Mensajes claros para proteger al último administrador activo.
+export const MSG_ULTIMO_ADMIN_DESACTIVAR =
+  'No se puede desactivar al último administrador activo.';
+export const MSG_ULTIMO_ADMIN_ELIMINAR =
+  'No se puede eliminar al último administrador activo.';
+export const MSG_ULTIMO_ADMIN_ROL =
+  'No se puede quitar el rol de administrador al último administrador activo.';
+export const MSG_ADMIN_SELF_DESACTIVAR =
+  'Un administrador no puede desactivarse a sí mismo.';
+export const MSG_ADMIN_SELF_ELIMINAR =
+  'Un administrador no puede eliminar su propia cuenta.';
+
+async function contarAdminsActivos(
+  db: Prisma.TransactionClient,
+  excluirId?: string,
+): Promise<number> {
+  return db.usuario.count({
+    where: {
+      rol: ROLES.ADMIN,
+      activo: true,
+      deletedAt: null,
+      ...(excluirId ? { id: { not: excluirId } } : {}),
+    },
+  });
+}
 import { AuditoriaService } from '../auditoria/auditoria.service.js';
 import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
@@ -53,7 +82,7 @@ export class UsuariosService {
       where.activo = activo;
     }
 
-    return this.prisma.usuario.findMany({
+    const usuarios = await this.prisma.usuario.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       select: {
@@ -63,11 +92,18 @@ export class UsuariosService {
         rol: true,
         telefono: true,
         activo: true,
+        regionalId: true,
+        centroId: true,
+        regional: true,
+        centro: true,
+        regionalCatalogo: { select: { nombre: true } },
+        centroCatalogo: { select: { nombre: true } },
         debeRestablecerPassword: true,
         createdAt: true,
         updatedAt: true,
       },
     });
+    return usuarios.map((u) => this.aRespuesta(u));
   }
 
   /**
@@ -83,6 +119,10 @@ export class UsuariosService {
         rol: true,
         telefono: true,
         activo: true,
+        regionalId: true,
+        centroId: true,
+        regionalCatalogo: { select: { nombre: true } },
+        centroCatalogo: { select: { nombre: true } },
         debeRestablecerPassword: true,
         createdAt: true,
         updatedAt: true,
@@ -93,7 +133,7 @@ export class UsuariosService {
       throw new NotFoundException(`Usuario no encontrado.`);
     }
 
-    return usuario;
+    return this.aRespuesta(usuario);
   }
 
   /**
@@ -118,6 +158,10 @@ export class UsuariosService {
         );
       }
 
+      const regionalId = dto.regionalId?.trim() || null;
+      const centroId = dto.centroId?.trim() || null;
+      await validarRegionalCentro(tx, regionalId, centroId);
+
       // 3. Crear el usuario en PostgreSQL
       const creado = await tx.usuario.create({
         data: {
@@ -126,6 +170,8 @@ export class UsuariosService {
           password: passwordHash,
           rol: dto.rol,
           activo: dto.activo !== undefined ? dto.activo : true,
+          regionalId,
+          centroId,
         },
       });
 
@@ -176,6 +222,11 @@ export class UsuariosService {
         throw new NotFoundException(`Usuario no encontrado.`);
       }
 
+      // ── Protección: nadie se desactiva a sí mismo siendo administrador ──
+      if (dto.activo === false && currentUser?.sub === id) {
+        throw new BadRequestException(MSG_ADMIN_SELF_DESACTIVAR);
+      }
+
       const dataParaActualizar: any = {};
 
       if (dto.nombre && dto.nombre.trim() !== '') {
@@ -208,6 +259,45 @@ export class UsuariosService {
 
       if (dto.activo !== undefined) {
         dataParaActualizar.activo = dto.activo;
+      }
+
+      const regionalIdActual = usuarioActual.regionalId ?? null;
+      const centroIdActual = usuarioActual.centroId ?? null;
+      let regionalIdFinal = regionalIdActual;
+      let centroIdFinal = centroIdActual;
+
+      if (dto.regionalId !== undefined) {
+        const nuevoRegionalId = dto.regionalId.trim() || null;
+        if (nuevoRegionalId !== regionalIdActual) {
+          regionalIdFinal = nuevoRegionalId;
+          if (dto.centroId === undefined) centroIdFinal = null;
+        }
+      }
+      if (dto.centroId !== undefined) {
+        centroIdFinal = dto.centroId.trim() || null;
+      }
+      if (regionalIdFinal === null && dto.centroId === undefined) centroIdFinal = null;
+      if (regionalIdFinal !== regionalIdActual) dataParaActualizar.regionalId = regionalIdFinal;
+      if (centroIdFinal !== centroIdActual) dataParaActualizar.centroId = centroIdFinal;
+
+      await validarRegionalCentro(tx, regionalIdFinal, centroIdFinal);
+
+      // ── Protección: ÚLTIMO administrador activo ──
+      const rolFinal: string = dataParaActualizar.rol ?? usuarioActual.rol;
+      const activoFinal: boolean = dataParaActualizar.activo ?? usuarioActual.activo;
+      const eraAdminActivo =
+        usuarioActual.rol === ROLES.ADMIN && usuarioActual.activo === true;
+      const seraAdminActivo = rolFinal === ROLES.ADMIN && activoFinal === true;
+
+      if (eraAdminActivo && !seraAdminActivo) {
+        // ¿Queda algún otro administrador activo además de este?
+        const otrosAdmins = await contarAdminsActivos(tx, id);
+        if (otrosAdmins === 0) {
+          if (activoFinal === false) {
+            throw new BadRequestException(MSG_ULTIMO_ADMIN_DESACTIVAR);
+          }
+          throw new BadRequestException(MSG_ULTIMO_ADMIN_ROL);
+        }
       }
 
       const actualizado = await tx.usuario.update({
@@ -243,12 +333,6 @@ export class UsuariosService {
     id: string,
     currentUser?: JwtPayload,
   ): Promise<UsuarioResponseDto> {
-    if (currentUser?.sub === id) {
-      throw new BadRequestException(
-        'Por seguridad, no puedes desactivar tu propia cuenta mientras estás en sesión.',
-      );
-    }
-
     const actualizado = await this.prisma.$transaction(async (tx) => {
       const usuario = await tx.usuario.findUnique({
         where: { id },
@@ -259,6 +343,21 @@ export class UsuariosService {
       }
 
       const nuevoEstado = !usuario.activo;
+
+      // ── Protección: desactivaciones ──
+      if (!nuevoEstado) {
+        // Un administrador no puede desactivarse a sí mismo.
+        if (currentUser?.sub === id) {
+          throw new BadRequestException(MSG_ADMIN_SELF_DESACTIVAR);
+        }
+        // No se puede desactivar al último administrador activo.
+        if (usuario.rol === ROLES.ADMIN && usuario.activo) {
+          const otrosAdmins = await contarAdminsActivos(tx, id);
+          if (otrosAdmins === 0) {
+            throw new BadRequestException(MSG_ULTIMO_ADMIN_DESACTIVAR);
+          }
+        }
+      }
 
       const modificado = await tx.usuario.update({
         where: { id },
@@ -294,9 +393,7 @@ export class UsuariosService {
     currentUser?: JwtPayload,
   ): Promise<{ success: boolean; message: string }> {
     if (currentUser?.sub === id) {
-      throw new BadRequestException(
-        'Por seguridad, no puedes eliminar tu propia cuenta en sesión.',
-      );
+      throw new BadRequestException(MSG_ADMIN_SELF_ELIMINAR);
     }
 
     const usuario = await this.prisma.$transaction(async (tx) => {
@@ -306,6 +403,14 @@ export class UsuariosService {
 
       if (!encontrado || encontrado.deletedAt) {
         throw new NotFoundException(`Usuario no encontrado.`);
+      }
+
+      // ── Protección: no eliminar al último administrador activo ──
+      if (encontrado.rol === ROLES.ADMIN && encontrado.activo) {
+        const otrosAdmins = await contarAdminsActivos(tx, id);
+        if (otrosAdmins === 0) {
+          throw new BadRequestException(MSG_ULTIMO_ADMIN_ELIMINAR);
+        }
       }
 
       const eliminado = await tx.usuario.update({
@@ -351,6 +456,10 @@ export class UsuariosService {
       rol: usuario.rol,
       telefono: usuario.telefono ?? null,
       activo: usuario.activo,
+      regionalId: usuario.regionalId ?? null,
+      centroId: usuario.centroId ?? null,
+      regional: usuario.regionalCatalogo?.nombre ?? usuario.regional ?? null,
+      centro: usuario.centroCatalogo?.nombre ?? usuario.centro ?? null,
       debeRestablecerPassword: usuario.debeRestablecerPassword,
       createdAt: usuario.createdAt,
       updatedAt: usuario.updatedAt,

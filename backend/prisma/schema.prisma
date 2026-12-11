@@ -136,7 +136,13 @@ model Aprendiz {
   estadoCivilId       String   @map("estado_civil_id") @db.Uuid
   correoPersonal      String   @map("correo_personal") @db.VarChar(100)
   correoInstitucional String?  @map("correo_institucional") @db.VarChar(100)
-  telefono            String?  @db.VarChar(15)
+  telefono            String?  @db.VarChar(30)
+  regional            String?  @db.VarChar(150) // Legado Fase 1; ver regionalId
+  centro              String?  @db.VarChar(150) // Legado Fase 1; ver centroId
+  regionalId          String?  @map("regional_id") @db.Uuid
+  centroId            String?  @map("centro_id") @db.Uuid
+  regionalCatalogo    Regional?       @relation("AprendizRegional", fields: [regionalId], references: [id], onDelete: Restrict)
+  centroCatalogo      CentroFormacion? @relation("AprendizCentroFormacion", fields: [centroId], references: [id], onDelete: Restrict)
 
   // Contacto de emergencia (integrado en aprendiz, nullable como en la propuesta
   // aprobada; la obligatoriedad se exige en el formulario y queda pendiente de
@@ -180,6 +186,8 @@ model Aprendiz {
 
   @@index([numeroDocumento])
   @@index([usuario])
+  @@index([regionalId])
+  @@index([centroId])
   @@map("aprendices")
 }
 
@@ -573,6 +581,15 @@ model Usuario {
   rol       String   @db.VarChar(30) // lider_bienestar, direccion_regional, coordinacion, calidad, admin
   telefono  String?  @db.VarChar(30)
   activo    Boolean  @default(true)
+  tipoDocumento   String?   @map("tipo_documento") @db.VarChar(30)
+  numeroDocumento String?   @map("numero_documento") @db.VarChar(30)
+  fechaNacimiento DateTime? @map("fecha_nacimiento") @db.Date
+  regional        String?   @db.VarChar(150) // Legado Fase 1; ver regionalId
+  centro          String?   @db.VarChar(150) // Legado Fase 1; ver centroId
+  regionalId      String?   @map("regional_id") @db.Uuid
+  centroId        String?   @map("centro_id") @db.Uuid
+  regionalCatalogo Regional?       @relation("UsuarioRegional", fields: [regionalId], references: [id], onDelete: Restrict)
+  centroCatalogo   CentroFormacion? @relation("UsuarioCentroFormacion", fields: [centroId], references: [id], onDelete: Restrict)
   debeRestablecerPassword Boolean @default(false) @map("debe_restablecer_password")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -583,8 +600,47 @@ model Usuario {
 
   @@index([correo])
   @@index([rol])
+  @@index([regionalId])
+  @@index([centroId])
   @@index([deletedAt])
   @@map("usuarios")
+}
+
+// ------------------------------------------------------------------------------
+// REGIONAL / CENTRO DE FORMACIÓN (catálogos; sin restringir acceso por regional)
+// ------------------------------------------------------------------------------
+model Regional {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre    String   @db.VarChar(150)
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  centros    CentroFormacion[]
+  usuarios   Usuario[]   @relation("UsuarioRegional")
+  aprendices Aprendiz[]  @relation("AprendizRegional")
+
+  @@unique([nombre])
+  @@index([activo])
+  @@map("regionales")
+}
+
+model CentroFormacion {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre    String   @db.VarChar(150)
+  regionalId String  @map("regional_id") @db.Uuid
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  regional Regional @relation(fields: [regionalId], references: [id], onDelete: Restrict)
+  usuarios   Usuario[]   @relation("UsuarioCentroFormacion")
+  aprendices Aprendiz[]  @relation("AprendizCentroFormacion")
+
+  @@unique([regionalId, nombre])
+  @@index([regionalId])
+  @@index([activo])
+  @@map("centros_formacion")
 }
 
 model Formulario {

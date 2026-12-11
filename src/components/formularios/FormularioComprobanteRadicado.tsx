@@ -28,21 +28,47 @@ export interface FormularioComprobanteRadicadoProps {
   vigenciaHasta?: string;
 }
 
+const PENDIENTE_RADICADO = "Pendiente de radicado";
+const NO_REGISTRADO = "No registrado";
+
 export default function FormularioComprobanteRadicado({
-  radicado = "RAD-SENA-2026-789412",
+  radicado = "",
   nombreAprendiz = "",
-  documento = "C.C. 1061789456",
-  programa = "Tecnólogo en Programación de Software",
-  ficha = "234567",
+  documento = "",
+  programa = "",
+  ficha = "",
   centro = "",
-  fechaRadicado = "14 de Octubre de 2026, 18:30:15",
-  vigenciaHasta = "14 de Abril de 2027 (6 meses)",
+  fechaRadicado = "",
+  vigenciaHasta = "",
 }: FormularioComprobanteRadicadoProps) {
   const router = useRouter();
+  const tieneRadicado = radicado.trim() !== "";
+  const valor = (v: string) => v.trim() || NO_REGISTRADO;
 
   const handlePrint = () => {
     window.print();
   };
+
+  if (!tieneRadicado) {
+    return (
+      <div className="relative w-full max-w-3xl mx-auto p-4 md:p-6 font-primary text-slate-800">
+        <main className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm space-y-4">
+          <h1 className="text-2xl font-black text-sena-navy">{PENDIENTE_RADICADO}</h1>
+          <p className="text-sm text-slate-600">
+            Aún no hay un radicado real guardado. No se emite comprobante oficial.
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push("/aprendiz/formularios")}
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+          >
+            <Home size={14} />
+            Volver a Formularios
+          </button>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full max-w-6xl mx-auto p-4 md:p-6 font-primary text-slate-800">
@@ -129,7 +155,7 @@ export default function FormularioComprobanteRadicado({
             ¡Caracterización Completada con Éxito!
           </h2>
           <p className="text-xs text-slate-600 leading-relaxed">
-            Gracias, <strong>{nombreAprendiz}</strong>. Tu información ha sido validada y registrada oficialmente en el Sistema de Caracterización de Aprendices SENA para la vigencia académica actual.
+            Gracias, <strong>{valor(nombreAprendiz)}</strong>. Tu información ha sido validada y registrada oficialmente en el Sistema de Caracterización de Aprendices SENA para la vigencia académica actual.
           </p>
         </div>
 
@@ -151,8 +177,8 @@ export default function FormularioComprobanteRadicado({
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                 Número de Radicado
               </span>
-              <span className="text-xs font-extrabold text-sena-navy font-mono">
-                {radicado}
+                <span className="text-xs font-extrabold text-sena-navy font-mono">
+                {valor(radicado)}
               </span>
             </div>
 
@@ -161,7 +187,7 @@ export default function FormularioComprobanteRadicado({
                 Fecha y Hora de Radicación
               </span>
               <span className="text-xs font-bold text-slate-700">
-                {fechaRadicado}
+                {valor(fechaRadicado)}
               </span>
             </div>
 
@@ -170,7 +196,7 @@ export default function FormularioComprobanteRadicado({
                 Documento de Identidad
               </span>
               <span className="text-xs font-bold text-slate-700">
-                {documento}
+                {valor(documento)}
               </span>
             </div>
 
@@ -179,7 +205,7 @@ export default function FormularioComprobanteRadicado({
                 Programa de Formación
               </span>
               <span className="text-xs font-bold text-slate-700 truncate block">
-                {programa}
+                {valor(programa)}
               </span>
             </div>
 
@@ -188,7 +214,7 @@ export default function FormularioComprobanteRadicado({
                 Número de Ficha
               </span>
               <span className="text-xs font-bold text-slate-700">
-                {ficha}
+                {valor(ficha)}
               </span>
             </div>
 
@@ -197,7 +223,7 @@ export default function FormularioComprobanteRadicado({
                 Centro de Formación
               </span>
               <span className="text-xs font-bold text-slate-700 truncate block">
-                {centro}
+                {valor(centro)}
               </span>
             </div>
           </div>

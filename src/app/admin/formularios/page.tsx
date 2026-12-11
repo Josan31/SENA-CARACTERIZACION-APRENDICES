@@ -563,7 +563,7 @@ export default function AdminFormulariosPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center">
+        <div className="flex min-h-full items-center justify-center">
           <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#008f4c] border-t-transparent" />
         </div>
       }

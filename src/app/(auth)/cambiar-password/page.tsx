@@ -23,6 +23,7 @@ import { apiClient } from "@/lib/api-client";
 import { safeErrorMessage } from "@/lib/error-messages";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { Footer } from "@/components/Footer";
 
 function mensajeError(error: unknown): string {
   return safeErrorMessage(error, "No se pudo actualizar la contraseña.");
@@ -107,14 +108,18 @@ export default function CambiarPasswordPage() {
   }
   if (!user) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#edf4f7]">
-        <Loader2 className="h-8 w-8 animate-spin text-sena-green" />
+      <main className="flex min-h-screen flex-col bg-[#edf4f7]">
+        <div className="flex flex-1 items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-sena-green" />
+        </div>
+        <Footer />
       </main>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#e8f8f0] via-[#edf4f7] to-[#dceee6] p-4 font-primary">
+    <main className="flex min-h-screen flex-col bg-gradient-to-br from-[#e8f8f0] via-[#edf4f7] to-[#dceee6] p-4 font-primary">
+      <div className="flex w-full flex-1 items-center justify-center">
       <div className="w-full max-w-lg overflow-hidden rounded-3xl border border-white/70 bg-white shadow-xl">
         <div className="bg-sena-green px-6 py-5 text-white">
           <div className="flex items-center gap-3">
@@ -262,6 +267,8 @@ export default function CambiarPasswordPage() {
           </div>
         </div>
       </div>
+      </div>
+      <Footer />
     </main>
   );
 }

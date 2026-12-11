@@ -93,7 +93,7 @@ export default function AdminHomePage() {
   const regionalCentro =
     [user?.regional, user?.centro]
       .filter((valor): valor is string => !!valor && valor.trim() !== "")
-      .join(" · ") || "—";
+      .join(" · ") || "No registrado";
 
   return (
     <div className="flex-1 space-y-8 p-8">

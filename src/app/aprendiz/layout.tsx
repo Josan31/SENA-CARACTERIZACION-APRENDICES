@@ -1,5 +1,6 @@
 import SidebarAprendiz from "@/components/aprendiz/SidebarAprendiz";
 import AuthGuard from "@/components/auth/AuthGuard";
+import { Footer } from "@/components/Footer";
 
 export default function AprendizLayout({
   children,
@@ -14,7 +15,10 @@ export default function AprendizLayout({
 
         {/* Área principal desplazable de contenido */}
         <main className="flex flex-1 flex-col overflow-y-auto min-w-0">
-          {children}
+          <div className="flex min-h-full flex-1 flex-col">
+            <div className="min-w-0 flex-1">{children}</div>
+            <Footer />
+          </div>
         </main>
       </div>
     </AuthGuard>

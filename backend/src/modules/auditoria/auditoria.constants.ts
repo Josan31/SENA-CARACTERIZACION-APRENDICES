@@ -33,6 +33,7 @@ export const ENTIDADES_AUDITORIA = {
   FORMULARIO: 'Formulario',
   PREGUNTA_FORMULARIO: 'PreguntaFormulario',
   EXPORTACION: 'Exportacion',
+  REGIONAL_CENTRO: 'RegionalCentro',
 } as const;
 
 /**
@@ -117,6 +118,11 @@ export const MATRIZ_CAMPOS: Record<
     rol: PUBLICO,
     activo: PUBLICO,
     debeRestablecerPassword: PUBLICO,
+    tipoDocumento: PUBLICO,
+    numeroDocumento: PERSONAL,
+    fechaNacimiento: PERSONAL,
+    regional: PUBLICO,
+    centro: PUBLICO,
   },
   [ENTIDADES_AUDITORIA.ROL_PERMISO]: {
     ...ID,
@@ -143,6 +149,8 @@ export const MATRIZ_CAMPOS: Record<
     contactoEmergenciaNombre: PERSONAL,
     contactoEmergenciaTelefono: PERSONAL,
     contactoEmergenciaParentescoId: PUBLICO,
+    regional: PUBLICO,
+    centro: PUBLICO,
   },
   [ENTIDADES_AUDITORIA.CARACTERIZACION]: {
     ...ID,
@@ -286,6 +294,15 @@ export const MATRIZ_CAMPOS: Record<
     filas: PUBLICO,
     limite: PUBLICO,
     filtros: PUBLICO,
+  },
+  [ENTIDADES_AUDITORIA.REGIONAL_CENTRO]: {
+    totalLineas: PUBLICO,
+    regionalesCreadas: PUBLICO,
+    regionalesExistentes: PUBLICO,
+    centrosCreados: PUBLICO,
+    centrosExistentes: PUBLICO,
+    errores: PUBLICO,
+    origen: PUBLICO,
   },
 };
 

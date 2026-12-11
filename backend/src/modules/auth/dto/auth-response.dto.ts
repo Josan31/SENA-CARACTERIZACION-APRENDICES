@@ -7,7 +7,7 @@ export class AuthUserDto {
   @ApiProperty({ description: 'Nombre completo', example: 'Nombre Apellido' })
   nombre: string;
 
-  @ApiProperty({ description: 'Correo electrónico', example: 'carestrepo@sena.edu.co' })
+  @ApiProperty({ description: 'Correo electrónico', example: 'correo@sena.edu.co' })
   correo: string;
 
   @ApiPropertyOptional({ description: 'Teléfono de contacto' })
@@ -28,11 +28,23 @@ export class AuthUserDto {
   @ApiPropertyOptional({ description: 'Ficha de formación activa', example: '2670142' })
   ficha?: string;
 
-  @ApiPropertyOptional({ description: 'Programa de formación', example: 'ADSO - Análisis y Desarrollo de Software' })
+  @ApiPropertyOptional({ description: 'Programa de formación' })
   programa?: string;
 
-  @ApiPropertyOptional({ description: 'Centro de formación', example: 'Centro de Teleinformática y Producción Industrial - Cauca' })
-  centro?: string;
+  @ApiPropertyOptional({ description: 'Centro de formación' })
+  centro?: string | null;
+
+  @ApiPropertyOptional({ description: 'Regional del SENA' })
+  regional?: string | null;
+
+  @ApiPropertyOptional({ description: 'Regional (catálogo)' })
+  regionalId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Centro de formación (catálogo)' })
+  centroId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Fecha de nacimiento (AAAA-MM-DD)' })
+  fechaNacimiento?: string | null;
 
   @ApiPropertyOptional({ description: 'Nombre de la persona de contacto' })
   contactoEmergenciaNombre?: string | null;

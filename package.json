@@ -16,6 +16,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "favicon": "node scripts/generate-favicon.mjs",
     "backend:dev": "npm --prefix backend run start:dev",
     "db:status": "npm --prefix backend run db:status",
     "db:generate": "npm --prefix backend run db:generate"

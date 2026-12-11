@@ -42,7 +42,7 @@ export default function AprendizInicioPage() {
   const caracterizacion = caracterizacionData?.caracterizacion;
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col justify-center items-center p-4 md:p-8 font-primary bg-gradient-to-br from-[#ebf7f4] via-[#def2eb] to-[#d4ede4]">
+    <div className="relative min-h-full w-full flex flex-col justify-center items-center p-4 md:p-8 font-primary bg-gradient-to-br from-[#ebf7f4] via-[#def2eb] to-[#d4ede4]">
       {/* ── Contenedor Central ── */}
       <div className="w-full max-w-5xl space-y-4 my-auto">
         {/* Barra superior con Volver y Banner de Vigencia si ya existe */}

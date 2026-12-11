@@ -290,10 +290,12 @@ export class CaracterizacionesService {
         let radicado: string;
         try {
           const seq = await tx.$queryRaw<{ nextval: bigint }[]>`SELECT nextval('radicado_seq') AS nextval`;
+          if (!seq[0]) throw new Error('No se obtuvo siguiente valor');
           radicado = `RAD-SENA-${anio}-${String(Number(seq[0].nextval)).padStart(6, '0')}`;
         } catch {
-          const count = await tx.caracterizacion.count();
-          radicado = `RAD-SENA-${anio}-${String(count + 1).padStart(6, '0')}`;
+          throw new InternalServerErrorException(
+            'No se pudo generar un radicado real único. Intenta nuevamente.',
+          );
         }
 
         // 4. Creación de Caracterización Cabecera (estado completa)
