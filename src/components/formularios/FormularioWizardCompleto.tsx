@@ -28,14 +28,14 @@ export default function FormularioWizardCompleto() {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#eef7f9] py-6 px-3 sm:px-6">
+    <div className="w-full min-h-screen bg-[#eef7f9] py-4 px-3 sm:py-6 sm:px-6">
       {/* Selector Rápido de Paso para Pruebas / Desarrollo */}
-      <div className="max-w-6xl mx-auto mb-4 p-3 bg-white/90 backdrop-blur-sm rounded-xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-bold text-sena-navy flex items-center gap-1.5">
+      <div className="max-w-6xl mx-auto mb-4 p-3 bg-white/90 backdrop-blur-sm rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 text-xs">
+        <span className="font-bold text-sena-navy flex items-center gap-1.5 shrink-0">
           <span className="h-2 w-2 rounded-full bg-sena-green" />
           Navegador Rápido de Flujo Completo:
         </span>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap">
           {[
             { id: "consentimiento", label: "0. Consentimiento" },
             { id: "basica", label: "1. Básica" },

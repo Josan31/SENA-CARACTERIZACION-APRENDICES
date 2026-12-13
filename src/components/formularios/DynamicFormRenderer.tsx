@@ -306,7 +306,7 @@ export default function DynamicFormRenderer({
       )}
 
       {/* Formulario */}
-      <form onSubmit={handleSubmit} className="space-y-8 bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
+      <form onSubmit={handleSubmit} className="space-y-6 sm:space-y-8 bg-white rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-slate-200">
         {nombresSecciones.length === 0 ? (
           <div className="text-center py-12 text-slate-400">
             <p className="text-sm font-semibold">No hay preguntas activas en este formulario.</p>
@@ -486,11 +486,11 @@ export default function DynamicFormRenderer({
             Respuestas sincronizadas de forma segura con el servidor y backend SENA.
           </span>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto sm:justify-end">
             {linkVolver && (
               <Link
                 href={linkVolver}
-                className="rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all text-center"
+                className="w-full sm:w-auto rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all text-center"
               >
                 Anterior
               </Link>
@@ -499,7 +499,7 @@ export default function DynamicFormRenderer({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#00875a] to-[#007048] hover:from-[#00734c] hover:to-[#005e3c] px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#00875a] to-[#007048] hover:from-[#00734c] hover:to-[#005e3c] px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-50"
             >
               <span>{isSubmitting ? "Guardando en Backend..." : textoBotonSiguiente}</span>
               <ArrowRight size={15} />

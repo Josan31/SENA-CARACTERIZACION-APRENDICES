@@ -83,7 +83,7 @@ export function ProfileEditor({
   }
 
   return (
-    <form onSubmit={guardar} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
+    <form onSubmit={guardar} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
       <div>
         <label className="block text-xs font-bold text-slate-600">Nombre</label>
         <input
@@ -131,7 +131,7 @@ export function ProfileEditor({
       {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
       {mensaje && <p className="text-sm font-semibold text-emerald-700">{mensaje}</p>}
 
-      <button type="submit" disabled={enviando} className="rounded-xl bg-sena-navy px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+      <button type="submit" disabled={enviando} className="w-full sm:w-auto rounded-xl bg-sena-navy px-4 py-2.5 sm:py-2 text-xs font-bold text-white disabled:opacity-50">
         {enviando ? "Guardando..." : "Guardar cambios"}
       </button>
     </form>

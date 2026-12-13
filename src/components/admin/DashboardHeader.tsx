@@ -150,32 +150,32 @@ export default function DashboardHeader() {
   return (
     <>
       {/* Barra superior fija con buscador, fecha y menú de usuario */}
-      <header className="sticky top-0 z-20 w-full border-b border-gray-100 bg-white/95 px-8 backdrop-blur-md shadow-sm font-primary">
-        <div className="flex h-[72px] items-center justify-between gap-6">
+      <header className="sticky top-0 z-20 w-full border-b border-gray-100 bg-white/95 px-4 sm:px-6 lg:px-8 backdrop-blur-md shadow-sm font-primary">
+        <div className="flex h-16 sm:h-[72px] items-center justify-between gap-3 sm:gap-6">
 
           {/* Buscador global */}
-          <div className="flex items-center flex-1 max-w-md">
-            <div className="flex flex-1 items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-2.5 shadow-sm focus-within:border-sena-green focus-within:ring-2 focus-within:ring-sena-green/20 focus-within:bg-white transition-all">
+          <div className="flex items-center flex-1 min-w-0 max-w-md">
+            <div className="flex flex-1 min-w-0 items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50 px-3 sm:px-4 py-2 sm:py-2.5 shadow-sm focus-within:border-sena-green focus-within:ring-2 focus-within:ring-sena-green/20 focus-within:bg-white transition-all">
               <Search size={16} className="shrink-0 text-gray-400" />
               <input
                 type="search"
                 placeholder="Buscar por módulo, formulario o aprendiz..."
-                className="flex-1 bg-transparent text-sm font-medium text-sena-navy placeholder:text-gray-400 outline-none"
+                className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-medium text-sena-navy placeholder:text-gray-400 outline-none"
                 aria-label="Buscador global"
               />
             </div>
           </div>
 
           {/* Tag de fecha + separador + menú de usuario */}
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <FormattedDate />
-            <div className="h-8 w-px bg-gray-200" />
+            <div className="hidden md:block h-8 w-px bg-gray-200" />
 
             {/* Dropdown con opciones de perfil y cierre de sesión */}
             <DropdownMenu>
               <DropdownMenuTrigger
                 id="btn-user-menu"
-                className="flex items-center gap-3 cursor-pointer group rounded-xl border border-gray-200 bg-white pl-2 pr-4 py-1.5 shadow-xs transition-all hover:border-sena-green hover:bg-sena-light outline-none focus-visible:ring-2 focus-visible:ring-sena-green/40"
+                className="flex items-center gap-2 sm:gap-3 cursor-pointer group rounded-xl border border-gray-200 bg-white p-1.5 sm:pl-2 sm:pr-4 shadow-xs transition-all hover:border-sena-green hover:bg-sena-light outline-none focus-visible:ring-2 focus-visible:ring-sena-green/40"
                 aria-label="Menú de usuario"
               >
                 <InitialsAvatar initials={initials} size="sm" />
@@ -224,7 +224,7 @@ export default function DashboardHeader() {
 
       {/* Modal flotante con el perfil completo del administrador */}
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
-        <DialogContent id="dialog-perfil-usuario" className="max-w-lg rounded-3xl border-0 shadow-2xl p-8 font-primary">
+        <DialogContent id="dialog-perfil-usuario" className="max-w-lg rounded-3xl border-0 shadow-2xl p-5 sm:p-8 font-primary">
           <DialogHeader>
             <div className="flex items-center gap-2 mb-1">
               <div className="h-5 w-1 rounded-full bg-sena-green" />

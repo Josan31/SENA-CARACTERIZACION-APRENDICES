@@ -9,7 +9,7 @@ export default function AdminLayout({
 }) {
   return (
     <AuthGuard requiredRole="admin">
-      <div className="flex h-screen w-full overflow-hidden bg-[#edf4f7] font-primary text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+      <div className="flex h-screen w-full flex-col lg:flex-row overflow-hidden bg-[#edf4f7] font-primary text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
         {/* Barra lateral institucional del administrador */}
         <Sidebar />
 

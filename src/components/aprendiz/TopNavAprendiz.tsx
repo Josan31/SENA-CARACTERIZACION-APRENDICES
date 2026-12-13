@@ -63,22 +63,22 @@ export default function TopNavAprendiz() {
   const correo  = user?.correo ?? "—";
   const initials = getInitials(nombre);
   return (
-    <header className="sticky top-0 z-20 w-full border-b border-gray-100 bg-white/95 px-8 backdrop-blur-md shadow-sm font-primary">
-      <div className="flex h-[72px] items-center justify-between gap-6">
+    <header className="sticky top-0 z-20 w-full border-b border-gray-100 bg-white/95 px-4 sm:px-6 lg:px-8 backdrop-blur-md shadow-sm font-primary">
+      <div className="flex h-16 sm:h-[72px] items-center justify-between gap-3 sm:gap-6">
 
         {/* ── Left: page label ── */}
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs font-black uppercase tracking-wider text-sena-green">
+          <span className="text-xs font-black uppercase tracking-wider text-sena-green shrink-0">
             CARACTERIZA
           </span>
-          <span className="text-xs text-gray-300 font-light">|</span>
-          <span className="text-xs font-semibold text-gray-500 truncate">
+          <span className="hidden sm:inline text-xs text-gray-300 font-light">|</span>
+          <span className="hidden sm:inline text-xs font-semibold text-gray-500 truncate">
             Portal del Aprendiz
           </span>
         </div>
 
         {/* ── Right: controls + user ── */}
-        <div className="flex items-center gap-4 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-4 shrink-0">
 
           {/* Notification bell */}
           <Tooltip>
@@ -109,12 +109,12 @@ export default function TopNavAprendiz() {
             </TooltipContent>
           </Tooltip>
 
-          <div className="h-8 w-px bg-gray-200" />
+          <div className="hidden sm:block h-8 w-px bg-gray-200" />
 
           {/* User dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="flex items-center gap-3 cursor-pointer group rounded-xl border border-gray-200 bg-white pl-2 pr-4 py-1.5 shadow-xs transition-all hover:border-sena-green hover:bg-sena-light outline-none focus-visible:ring-2 focus-visible:ring-sena-green/40"
+              className="flex items-center gap-2 sm:gap-3 cursor-pointer group rounded-xl border border-gray-200 bg-white p-1.5 sm:pl-2 sm:pr-4 shadow-xs transition-all hover:border-sena-green hover:bg-sena-light outline-none focus-visible:ring-2 focus-visible:ring-sena-green/40"
               aria-label="Menú de usuario"
             >
               <InitialsAvatar initials={initials} size="sm" />
