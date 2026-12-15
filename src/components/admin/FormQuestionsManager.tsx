@@ -68,14 +68,19 @@ export default function FormQuestionsManager({
   const [opcionesForm, setOpcionesForm] = useState<string[]>(["Opción 1", "Opción 2"]);
   const [nuevaOpcionInput, setNuevaOpcionInput] = useState("");
 
-  const cargarPreguntas = () => {
-    const list = getPreguntasModulo(moduloId);
-    setPreguntas(list);
+  const cargarPreguntas = async () => {
+    try {
+      const { apiClient } = await import("@/lib/api-client");
+      const lista = await apiClient.get<PreguntaFormulario[]>(`/formularios/${encodeURIComponent(moduloId)}/preguntas`);
+      setPreguntas(lista.length > 0 ? lista : getPreguntasModulo(moduloId));
+    } catch {
+      setPreguntas(getPreguntasModulo(moduloId));
+    }
   };
 
   // Carga inicial y escucha el evento global para sincronizar cambios entre pestañas
   useEffect(() => {
-    cargarPreguntas();
+    void cargarPreguntas();
 
     const handleActualizacion = (e: any) => {
       if (!e.detail || e.detail.moduloId === moduloId) {
@@ -200,9 +205,9 @@ export default function FormQuestionsManager({
     const ok = await savePreguntasModulo(moduloId, preguntas);
     setGuardandoBackend(false);
     if (ok) {
-      mostrarAviso("Formulario y preguntas sincronizadas con éxito en el backend.");
+      mostrarAviso("Formulario y preguntas guardados con éxito.");
     } else {
-      mostrarAviso("Guardado en local. No fue posible contactar el servidor remoto.");
+      mostrarAviso("No se pudo guardar. Intenta de nuevo.");
     }
   };
 
@@ -346,7 +351,7 @@ export default function FormQuestionsManager({
                   key={secNombre}
                   className="rounded-3xl bg-white p-5 sm:p-6 shadow-xs border border-slate-200 space-y-4"
                 >
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
                       <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-[#008f4c]">
                         <Layers size={14} />
@@ -492,7 +497,7 @@ export default function FormQuestionsManager({
       {/* ── MODO 2: VISTA PREVIA APRENDIZ ── */}
       {tabActiva === "preview" && (
         <div className="space-y-4">
-          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs font-semibold text-amber-900 flex items-center justify-between">
+          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs font-semibold text-amber-900 flex flex-wrap items-center justify-between gap-2">
             <span>
               ℹ️ Estás visualizando el formulario en tiempo real exactamente como lo responde el aprendiz.
             </span>
@@ -518,7 +523,7 @@ export default function FormQuestionsManager({
       {/* ── MODAL: AÑADIR O EDITAR PREGUNTA ── */}
       {modalAbierto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-lg rounded-3xl bg-white p-4 sm:p-7 shadow-2xl border border-slate-200 space-y-5 max-h-[90dvh] overflow-y-auto">
             {/* Cabecera del Modal */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="space-y-0.5">

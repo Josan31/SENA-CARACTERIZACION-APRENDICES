@@ -42,9 +42,9 @@ export async function GET(req: NextRequest) {
       total: filtered.length,
       respuestas: filtered,
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
-      { success: false, error: error.message || "Error al obtener respuestas" },
+      { success: false, error: "No se pudieron obtener las respuestas." },
       { status: 500 }
     );
   }
@@ -83,26 +83,16 @@ export async function POST(req: NextRequest) {
 
     await writeRespuestasData(current);
 
-    // Intentar reenviar al backend NestJS si está disponible
-    try {
-      const nestUrl = process.env.BACKEND_API_URL || "http://localhost:4000/api/v1";
-      fetch(`${nestUrl}/caracterizaciones/respuestas`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(record),
-      }).catch(() => {});
-    } catch {
-      // Silencioso
-    }
+
 
     return NextResponse.json({
       success: true,
-      message: `Respuestas del módulo "${body.moduloId}" guardadas exitosamente en el backend.`,
+      message: `Respuestas del módulo "${body.moduloId}" guardadas exitosamente.`,
       fecha: record.fechaActualizacion,
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
-      { success: false, error: error.message || "Error al guardar respuestas" },
+      { success: false, error: "No se pudieron guardar las respuestas." },
       { status: 500 }
     );
   }

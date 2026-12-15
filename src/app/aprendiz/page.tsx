@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ImagenSegura } from "@/components/ui/ImagenSegura";
 import {
   ArrowLeft,
   ArrowRight,
@@ -42,7 +42,7 @@ export default function AprendizInicioPage() {
   const caracterizacion = caracterizacionData?.caracterizacion;
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col justify-center items-center p-4 md:p-8 font-primary bg-gradient-to-br from-[#ebf7f4] via-[#def2eb] to-[#d4ede4]">
+    <div className="relative min-h-full w-full flex flex-col justify-center items-center p-4 md:p-8 font-primary bg-gradient-to-br from-[#ebf7f4] via-[#def2eb] to-[#d4ede4]">
       {/* ── Contenedor Central ── */}
       <div className="w-full max-w-5xl space-y-4 my-auto">
         {/* Barra superior con Volver y Banner de Vigencia si ya existe */}
@@ -175,8 +175,9 @@ export default function AprendizInicioPage() {
             {/* Columna Derecha: Ilustración */}
             <div className="lg:col-span-5 rounded-2xl bg-gradient-to-br from-[#e8f8f3] via-[#d6f2e8] to-[#c7ece0] p-6 flex flex-col items-center justify-center text-center space-y-4 border border-[#bce8d7]">
               <div className="relative w-44 h-44 sm:w-52 sm:h-52 drop-shadow-md">
-                <Image
+                <ImagenSegura
                   src="/admin-images/consent-illustration.jpg"
+                  fallbackSrc="/admin-images/card-bienvenida-ilustracion.png"
                   alt="Ilustración Consentimiento SENA"
                   fill
                   className="object-contain"

@@ -3,7 +3,6 @@ import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/
 import { CatalogosService } from './catalogos.service.js';
 import { CatalogoItemDto } from './dto/catalogo-item.dto.js';
 import { CatalogosQueryDto } from './dto/catalogos-query.dto.js';
-
 @ApiTags('Catálogos')
 @Controller('catalogos')
 export class CatalogosController {
@@ -27,7 +26,7 @@ export class CatalogosController {
   @Get('categorias/lista')
   @ApiOperation({
     summary: 'Listar categorías disponibles',
-    description: 'Retorna un arreglo con todos los nombres de categorías registrados en la base de datos.',
+    description: 'Retorna un arreglo con todos los nombres de categorías registradas.',
   })
   @ApiResponse({ status: 200, description: 'Lista de nombres de categorías', type: [String] })
   async listarCategorias() {

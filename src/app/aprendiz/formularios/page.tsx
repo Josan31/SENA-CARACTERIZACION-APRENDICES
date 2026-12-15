@@ -23,6 +23,7 @@ import Formulario10Finalizado from "@/components/formularios/Formulario10Finaliz
 import DynamicFormRenderer from "@/components/formularios/DynamicFormRenderer";
 import { getUser } from "@/lib/auth";
 import { getRespuestasModulo } from "@/lib/formulariosStore";
+import { safeErrorMessage } from "@/lib/error-messages";
 import {
   guardarCaracterizacionCompleta,
   MiCaracterizacionResponse,
@@ -381,7 +382,7 @@ function AprendizFormulariosContent() {
     const u = getUser();
     return {
       ...u,
-      nombre: ap?.nombreCompleto || u?.nombre || "Valentina Gómez Mejía",
+      nombre: ap?.nombreCompleto || u?.nombre || "",
       tipoDocumento: ap?.tipoDocumento?.valor || u?.tipoDocumento || "TI",
       numeroDocumento: ap?.numeroDocumento || u?.numeroDocumento || "109989001",
       programa: u?.programa || "Tecnólogo en Análisis y Desarrollo de Software",
@@ -463,11 +464,11 @@ function AprendizFormulariosContent() {
       setRadicadoGenerado({
         radicado: res.radicado,
         fechaRadicado: fechaLegible,
-        nombreAprendiz: user?.nombre || basica.nombre || "Aprendiz SENA",
+        nombreAprendiz: user?.nombre || basica.nombre || "",
         documento: `${user?.tipoDocumento || basica.tipoDoc || "Doc."} ${user?.numeroDocumento || basica.numDoc || ""}`,
         programa: user?.programa || "Análisis y Desarrollo de Software",
         ficha: user?.ficha || "2670142",
-        centro: user?.centro || "Centro de Teleinformática y Producción Industrial - Regional Cauca",
+        centro: user?.centro || "",
       });
 
       invalidarCacheCaracterizacion();
@@ -479,8 +480,10 @@ function AprendizFormulariosContent() {
     } catch (err: any) {
       console.error("Error al finalizar caracterización:", err);
       setErrorEnvio(
-        err.message ||
-          "Ocurrió un error al guardar la caracterización en el servidor. Por favor verifica tus respuestas."
+        safeErrorMessage(
+          err,
+          "No se pudo guardar la información. Por favor verifica tus respuestas e intenta de nuevo."
+        )
       );
     } finally {
       setIsSubmitting(false);
@@ -492,7 +495,7 @@ function AprendizFormulariosContent() {
   // ════════════════════════════════════════════════════════════════════════
   if (selectedForm !== null) {
     return (
-      <div className="min-h-screen w-full bg-[#edf5f7] p-4 sm:p-6 md:p-10 font-primary">
+      <div className="min-h-full w-full bg-[#edf5f7] p-4 sm:p-6 md:p-10 font-primary">
         <div className="max-w-6xl mx-auto space-y-6">
           {/* Barra Superior de Retorno */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm border border-slate-200">
@@ -622,7 +625,7 @@ function AprendizFormulariosContent() {
   // ════════════════════════════════════════════════════════════════════════
   // VISTA PRINCIPAL: 6 TARJETAS EXACTAS AL MOCKUP DEL USUARIO
   // ════════════════════════════════════════════════════════════════════════
-  const nombreAprendiz = usuario?.nombre || "Valentina Gómez Mejía";
+  const nombreAprendiz = usuario?.nombre || "";
   const programaAprendiz =
     usuario?.programa || "Tecnólogo en Análisis y Desarrollo de Software";
   const fichaAprendiz = usuario?.ficha || "2670142";
@@ -972,7 +975,7 @@ export default function AprendizFormulariosPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#edf5f7]">
+        <div className="flex min-h-full items-center justify-center bg-[#edf5f7]">
           <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#008f4c] border-t-transparent" />
         </div>
       }

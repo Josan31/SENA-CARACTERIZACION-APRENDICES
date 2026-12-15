@@ -18,9 +18,7 @@ export interface JwtPayload {
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(configService: ConfigService) {
-    const secret =
-      configService.get<string>('JWT_SECRET') ||
-      'sena_caracterizacion_jwt_secret_dev_key_2026_super_secure';
+    const secret = configService.getOrThrow<string>('JWT_SECRET');
 
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -31,7 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(payload: JwtPayload) {
     if (!payload || !payload.sub || !payload.rol) {
-      throw new UnauthorizedException('Token no válido o sin permisos requeridos');
+      throw new UnauthorizedException('Sesión no válida o sin permisos requeridos');
     }
     return payload;
   }

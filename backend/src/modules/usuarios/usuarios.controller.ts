@@ -59,7 +59,7 @@ export class UsuariosController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Obtener un usuario por su UUID' })
+  @ApiOperation({ summary: 'Obtener un usuario por su código' })
   @ApiResponse({ status: 200, type: UsuarioResponseDto })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
   async obtenerPorId(@Param('id', ParseUUIDPipe) id: string) {

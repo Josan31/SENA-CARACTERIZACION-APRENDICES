@@ -117,8 +117,10 @@ CORS_ORIGIN="http://localhost:3001,http://localhost:3000"
 # Aplicar migraciones en PostgreSQL
 npm run db:migrate
 
-# Poblar catálogos oficiales y usuarios de prueba
-npm run db:seed
+# Poblar catálogos oficiales + primer administrador (nunca en producción).
+# Requiere ADMIN_EMAIL, ADMIN_DOCUMENT y ADMIN_PASSWORD en backend/.env
+# (sin valores por defecto; falla con error claro si faltan). No imprime contraseñas.
+ADMIN_EMAIL=<correo> ADMIN_DOCUMENT=<documento> ADMIN_PASSWORD=<contraseña> npm run db:seed
 ```
 
 > **Tip:** Puedes explorar visualmente la base de datos con Prisma Studio:
@@ -131,18 +133,35 @@ npm run db:seed
 
 ### 4. Ejecución de los Servidores
 
-Abre dos terminales:
+**Opción A — Todo con un solo comando (recomendado):**
+
+```bash
+npm run dev
+```
+
+`dev` usa `concurrently` (devDependency) y levanta **frontend y backend a la vez**, con etiquetas `FRONT` y `BACK`. `Ctrl+C` detiene ambos.
+
+**Servicios:**
+
+| Servicio | Comando individual | Puerto | URL |
+|---|---|---|---|
+| **FRONT** (Frontend Next.js) | `npm run dev:front` | **3001** | Portal Web: http://localhost:3001 |
+| **BACK** (Backend NestJS) | `npm run dev:back` | **4000** | API Base: http://localhost:4000/api/v1 · Swagger: http://localhost:4000/api/docs |
+
+> El comando `dev` en la raíz ejecuta `concurrently -n FRONT,BACK -c blue,green "npm run dev:front" "npm run dev:back"`. `dev:back` invoca `npm --prefix backend run start:dev`. `build`, `start` y `lint` no cambian.
+
+**Opción B — Dos terminales separadas:**
 
 **Terminal 1 (Backend NestJS en puerto 4000):**
 ```bash
-npm run dev:backend
+npm run dev:back
 ```
 *API Base:* `http://localhost:4000/api/v1`  
 *Swagger Docs:* `http://localhost:4000/api/docs`
 
 **Terminal 2 (Frontend Next.js en puerto 3001):**
 ```bash
-npm run dev
+npm run dev:front
 ```
 *Portal Web:* [http://localhost:3001](http://localhost:3001)
 
@@ -164,16 +183,26 @@ Ambas suites deben pasar con el **100% de éxito**.
 
 ---
 
-## 🔑 Credenciales de Prueba Oficiales
+## 🔑 Credenciales
+
+No se incluyen usuarios, contraseñas ni credenciales precargadas. Los campos de acceso salen vacíos.
 
 > [!NOTE]
-> Todos los datos de prueba son estrictamente ficticios para cumplir con el protocolo de protección de datos personales.
+> Los datos de prueba que genera el seed son estrictamente ficticios para cumplir con el protocolo de protección de datos personales. No crean credenciales de acceso de ejemplo.
 
-| Rol | Documento / Identificador | Tipo Doc | Contraseña |
-|---|---|---|---|
-| **Aprendiz Demo** | `109989001` (Valentina Gómez) | `TI` | `109989001` (o `123456`) |
-| **Administrador Demo** | `admin.demo@ejemplo.com` | `CC` | `demo-no-produccion` (o `admin` / `12345`) |
-| **Líder Bienestar Demo**| `lider.demo@ejemplo.com` | `CC` | `demo-no-produccion` |
+### Primer administrador (seed)
+
+El seed **no** crea credenciales de ejemplo y **no** se ejecuta automáticamente en producción (`NODE_ENV=production` aborta). Define variables de entorno, sin valores por defecto; si falta alguna, el seed falla con error claro:
+
+```bash
+ADMIN_EMAIL=<correo>
+ADMIN_DOCUMENT=<documento>
+ADMIN_PASSWORD=<contraseña>
+```
+
+### Acceso
+
+Usa tu propio correo `<correo>` y tu contraseña `<contraseña>`. No hay contraseñas ni usuarios demo precargados.
 
 ---
 

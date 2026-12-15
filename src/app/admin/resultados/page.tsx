@@ -23,6 +23,8 @@ import Image from "next/image";
 import { useState, useEffect, useMemo } from "react";
 import PanelResultadosCaracterizacion from "@/components/admin/PanelResultadosCaracterizacion";
 import { BackButton } from "@/components/admin/BackButton";
+import { listFichasActivas } from "@/lib/fichas";
+import { apiClient } from "@/lib/api-client";
 
 interface FichaOption {
   id: string;
@@ -62,13 +64,34 @@ export default function ResultadosPage() {
   const cargarDatos = async () => {
     setLoading(true);
     try {
-      // 1. Obtener fichas
-      const resFichas = await fetch("/api/admin/fichas");
-      if (resFichas.ok) {
-        const jsonFichas = await resFichas.json();
-        if (jsonFichas.success && jsonFichas.fichas) {
-          setFichas(jsonFichas.fichas);
-        }
+      // 1. Obtener fichas activas reales desde NestJS
+      const listaFichas = await listFichasActivas();
+      setFichas(
+        (listaFichas ?? []).map((f) => ({
+          id: f.id,
+          numeroFicha: f.numeroFicha,
+          programa: f.programa ?? "",
+          totalAprendices: f.totalAprendices ?? 0,
+        }))
+      );
+
+      // Estadísticas reales desde NestJS (excluye eliminados; caché corta)
+      try {
+        const s = await apiClient.get<{
+          aprendicesActivos: number;
+          fichasActivas: number;
+          aprendicesConCaracterizacionCompleta: number;
+          aprendicesConCaracterizacionEnCurso: number;
+          aprendicesConCaracterizacionPendienteActualizar: number;
+        }>("/admin/estadisticas");
+        setStats({
+          totalAprendices: s.aprendicesActivos || 0,
+          totalCompletas: s.aprendicesConCaracterizacionCompleta || 0,
+          totalEnCurso: (s.aprendicesConCaracterizacionEnCurso || 0) + (s.aprendicesConCaracterizacionPendienteActualizar || 0),
+          totalFichas: s.fichasActivas || 0,
+        });
+      } catch {
+        // mantener lista; no inventar estadísticas
       }
 
       // 2. Obtener aprendices
@@ -79,14 +102,6 @@ export default function ResultadosPage() {
         const jsonAp = await resAp.json();
         if (jsonAp.success) {
           setAprendices(jsonAp.aprendices || []);
-          if (jsonAp.stats) {
-            setStats({
-              totalAprendices: jsonAp.stats.totalAprendices || 0,
-              totalCompletas: jsonAp.stats.totalCompletas || 0,
-              totalEnCurso: jsonAp.stats.totalEnCurso || 0,
-              totalFichas: jsonAp.stats.totalFichas || 0,
-            });
-          }
         }
       }
     } catch (err) {
@@ -122,7 +137,7 @@ export default function ResultadosPage() {
             <BackButton href="/admin" label="Volver" />
             <Image
               src="/sena-logo-reporte.png"
-              alt="Logo SENA"
+              alt="Logotipo SENA"
               width={42}
               height={42}
               className="object-contain"
@@ -204,7 +219,7 @@ export default function ResultadosPage() {
               {loading ? (
                 <div className="flex flex-col items-center justify-center p-12 bg-white rounded-2xl border border-slate-200/80">
                   <div className="h-8 w-8 animate-spin rounded-full border-2 border-sena-green border-t-transparent mb-3" />
-                  <p className="text-xs font-bold text-slate-600">Cargando aprendices de Supabase...</p>
+                  <p className="text-xs font-bold text-slate-600">Cargando aprendices...</p>
                 </div>
               ) : filteredAprendices.length > 0 ? (
                 filteredAprendices.map((ap) => {
@@ -301,13 +316,13 @@ export default function ResultadosPage() {
               >
                 <Image
                   src="/login-images/bg-noise-login.png"
-                  alt=""
+                  alt="Textura decorativa de fondo"
                   fill
                   className="object-cover"
                 />
               </div>
               <Image
-                src="/admin-images/administración-de-resultados.png"
+                src="/admin-images/administracion-de-resultados.png"
                 alt="Ilustración administración de resultados"
                 fill
                 className="relative z-10 object-contain object-center p-4 drop-shadow-md"
@@ -329,7 +344,7 @@ export default function ResultadosPage() {
               <div className="flex items-start gap-2 rounded-xl bg-sena-light p-3">
                 <Info size={14} className="mt-0.5 shrink-0 text-sena-navy/60" strokeWidth={2} />
                 <p className="text-xs font-medium text-sena-navy/70 leading-relaxed">
-                  Sincronizado en tiempo real con Supabase PostgreSQL.
+                  Se guarda automáticamente en el sistema.
                 </p>
               </div>
 
@@ -344,7 +359,7 @@ export default function ResultadosPage() {
                 <SummaryRow
                   icon={<GraduationCap size={15} strokeWidth={2} />}
                   label="Fichas de Formación"
-                  value={stats.totalFichas || fichas.length}
+                  value={stats.totalFichas}
                   color="text-emerald-700"
                 />
                 <SummaryRow

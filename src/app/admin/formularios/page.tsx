@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, Suspense } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -14,6 +13,7 @@ import {
   Save,
 } from "lucide-react";
 import { BackButton } from "@/components/admin/BackButton";
+import { ImagenSegura } from "@/components/ui/ImagenSegura";
 
 import FormularioBasica from "@/components/formularios/FormularioBasica";
 import FormularioSalud from "@/components/formularios/FormularioSalud";
@@ -23,6 +23,7 @@ import FormularioConsentimiento from "@/components/formularios/FormularioConsent
 import FormularioRecaracterizacion from "@/components/formularios/FormularioRecaracterizacion";
 import FormularioWizardCompleto from "@/components/formularios/FormularioWizardCompleto";
 import FormQuestionsManager from "@/components/admin/FormQuestionsManager";
+import { apiClient } from "@/lib/api-client";
 
 /* ──────────────────────────────────────────────────────────────────────────
    ILUSTRACIONES VECTORIALES SVG EXACTAS AL MOCKUP DEL ADMINISTRADOR
@@ -214,15 +215,15 @@ function CrearFormularioIllustration() {
     <div className="relative w-full h-44 sm:h-48 flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-b from-[#e8f7f3] via-[#f0fbf7] to-white">
       {/* Ruido de fondo sutil */}
       <div className="absolute inset-0 pointer-events-none opacity-40 mix-blend-multiply" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/login-images/bg-noise-login.png" alt="" className="w-full h-full object-cover" />
+        <ImagenSegura src="/login-images/bg-noise-login.png" alt="Textura decorativa de fondo" fill className="object-cover" />
       </div>
       {/* Ilustración */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <ImagenSegura
         src="/admin-images/crear-nuevo-formulario-ilustracion.png"
         alt="Ilustración crear formulario"
-        className="relative z-10 w-full h-full object-contain drop-shadow-md"
+        fill
+        sizes="(max-width: 640px) 100vw, 384px"
+        className="relative z-10 object-contain drop-shadow-md"
       />
     </div>
   );
@@ -231,15 +232,7 @@ function CrearFormularioIllustration() {
    COMPONENTE PRINCIPAL: GESTIÓN DE FORMULARIOS ADMIN (MOCKUP EXACTO)
 ────────────────────────────────────────────────────────────────────────── */
 
-type ActiveEditForm =
-  | "basica"
-  | "salud"
-  | "socioeconomica"
-  | "formativo"
-  | "consentimiento"
-  | "recaracterizacion"
-  | "wizard"
-  | null;
+type ActiveEditForm = string | null;
 
 const FORM_TITLES: Record<string, string> = {
   basica: "Módulo 1: Información Básica y Localización",
@@ -252,7 +245,7 @@ const FORM_TITLES: Record<string, string> = {
 };
 
 interface FormModule {
-  id: ActiveEditForm;
+  id: string;
   title: string;
   subtitle: string;
   icon: React.ComponentType;
@@ -300,6 +293,7 @@ function AdminFormulariosContent() {
     "wizard",
   ];
 
+  const [customModules, setCustomModules] = useState<FormModule[]>([]);
   const [selectedForm, setSelectedForm] = useState<ActiveEditForm>(
     initialForm && validForms.includes(initialForm) ? initialForm : null
   );
@@ -307,7 +301,31 @@ function AdminFormulariosContent() {
   const [newFormName, setNewFormName] = useState("");
   const [notification, setNotification] = useState<string | null>(null);
 
-  const handleCreateNewForm = (e: React.FormEvent) => {
+  React.useEffect(() => {
+    let activo = true;
+    apiClient.get<Array<{ id: string; moduloId: string; nombre: string; descripcion?: string | null }>>("/formularios")
+      .then((formularios) => {
+        if (!activo) return;
+        const personalizados = formularios
+          .filter((formulario) => !validForms.includes(formulario.moduloId))
+          .map((formulario) => ({
+            id: formulario.moduloId,
+            title: formulario.nombre,
+            subtitle: formulario.descripcion || "Formulario creado por administración.",
+            icon: FileText,
+          }));
+        setCustomModules(personalizados);
+      })
+      .catch(() => {
+        if (activo) setCustomModules([]);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  const handleCreateNewForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newFormName.trim()) {
       setNotification("Por favor ingresa un nombre para el nuevo formulario.");
@@ -315,21 +333,39 @@ function AdminFormulariosContent() {
       return;
     }
 
-    setNotification(`Formulario "${newFormName}" creado y registrado en la base de datos.`);
-    setNewFormName("");
-    setTimeout(() => setNotification(null), 4000);
+    try {
+      const nombre = newFormName.trim();
+      const creado = await apiClient.post<{ id: string; moduloId: string; nombre: string }>("/formularios", { nombre });
+      const nuevo: FormModule = {
+        id: creado.moduloId,
+        title: creado.nombre,
+        subtitle: "Formulario creado por administración.",
+        icon: FileText,
+      };
+      setCustomModules((actuales) => [...actuales.filter((modulo) => modulo.id !== nuevo.id), nuevo]);
+      setNotification(`Formulario "${nombre}" creado y registrado.`);
+      setNewFormName("");
+      setSelectedForm(nuevo.id);
+      setTimeout(() => setNotification(null), 4000);
+    } catch {
+      setNotification("No se pudo crear el formulario. Intenta de nuevo.");
+      setTimeout(() => setNotification(null), 4000);
+    }
   };
 
   // ════════════════════════════════════════════════════════════════════════
   // MODO EDICIÓN: Si el administrador hace clic en [ ✏️ Editar → ]
   // ════════════════════════════════════════════════════════════════════════
   if (selectedForm !== null) {
-    const activeModule = MODULES.find((m) => m.id === selectedForm);
+    const activeModule = [...MODULES, ...customModules].find((m) => m.id === selectedForm);
     const formTitle = activeModule?.title || FORM_TITLES[selectedForm] || selectedForm;
     const formSubtitle = activeModule?.subtitle || "Gestión de preguntas y sincronización de caracterización.";
 
     // Módulos con gestor dinámico de preguntas (añadir, modificar, quitar, sincronizar)
-    if (["basica", "salud", "socioeconomica", "formativo"].includes(selectedForm)) {
+    if (
+      ["basica", "salud", "socioeconomica", "formativo"].includes(selectedForm) ||
+      customModules.some((modulo) => modulo.id === selectedForm)
+    ) {
       return (
         <div className="flex-1 w-full p-4 sm:p-6 md:p-8 font-primary">
           <FormQuestionsManager
@@ -421,7 +457,7 @@ function AdminFormulariosContent() {
               COLUMNA IZQUIERDA (7/12): 4 TARJETAS DE MÓDULOS
           ══════════════════════════════════════════════════════════════════ */}
           <div className="lg:col-span-7 space-y-4">
-            {MODULES.map((module) => {
+            {[...MODULES, ...customModules].map((module) => {
               const IconComponent = module.icon;
 
               return (
@@ -527,7 +563,7 @@ export default function AdminFormulariosPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center">
+        <div className="flex min-h-full items-center justify-center">
           <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#008f4c] border-t-transparent" />
         </div>
       }

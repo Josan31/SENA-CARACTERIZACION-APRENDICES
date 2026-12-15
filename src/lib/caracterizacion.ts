@@ -107,7 +107,17 @@ export interface MiCaracterizacionResponse {
  * Consulta la caracterización activa/última del aprendiz autenticado.
  */
 export async function obtenerMiCaracterizacion(): Promise<MiCaracterizacionResponse> {
-  return apiClient.get<MiCaracterizacionResponse>('/caracterizaciones/mi-caracterizacion');
+  // Timeout para no quedarse en "Cargando..." para siempre si el servidor no responde.
+  const controller = new AbortController();
+  const t = setTimeout(() => controller.abort(), 12000);
+  try {
+    return await apiClient.get<MiCaracterizacionResponse>(
+      '/caracterizaciones/mi-caracterizacion',
+      { signal: controller.signal },
+    );
+  } finally {
+    clearTimeout(t);
+  }
 }
 
 /**

@@ -189,13 +189,16 @@ async function ejecutarPruebas() {
   console.log(`       - Vacuna COVID:    ${c.covids19[0]?.vacuna?.valor} (Dosis: ${c.covids19[0]?.dosis})\n`);
 
   // --- 7. Login Admin & GET /:id ---
+  if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
+    throw new Error('Define ADMIN_EMAIL y ADMIN_PASSWORD en el entorno (sin valores por defecto).');
+  }
   console.log('7️⃣  [ADMIN AUDITORÍA] Consultando detalle completo por ID con rol funcionario/admin...');
   const loginAdminRes = await fetch(`${BASE_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      identificador: 'admin.demo@ejemplo.com',
-      password: 'demo-no-produccion',
+      identificador: process.env.ADMIN_EMAIL,
+      password: process.env.ADMIN_PASSWORD,
     }),
   });
   const loginAdminData = await loginAdminRes.json();

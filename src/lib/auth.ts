@@ -54,9 +54,27 @@ export function clearSession(): void {
   try {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    localStorage.clear();
   } catch (err) {
     console.error('Error al limpiar la sesión:', err);
   }
+
+  try {
+    sessionStorage.clear();
+  } catch {
+  }
+
+  try {
+    document.cookie.split(';').forEach((cookie) => {
+      const name = cookie.split('=')[0].trim();
+      if (!name) return;
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/`;
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/; SameSite=Lax`;
+    });
+  } catch {
+  }
+
+  window.dispatchEvent(new Event('sena-session-changed'));
 }
 
 /**

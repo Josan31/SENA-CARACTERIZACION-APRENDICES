@@ -4,7 +4,7 @@ import { IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 export class LoginDto {
   @ApiProperty({
     description: 'Documento de identidad del aprendiz, usuario del sistema o correo electrónico institucional',
-    example: 'admin',
+    example: '<correo>',
   })
   @IsNotEmpty({ message: 'El identificador (documento/correo) es obligatorio' })
   @IsString({ message: 'El identificador debe ser una cadena de texto' })
@@ -12,7 +12,7 @@ export class LoginDto {
 
   @ApiProperty({
     description: 'Contraseña de acceso',
-    example: '12345',
+    example: '<contraseña>',
   })
   @IsNotEmpty({ message: 'La contraseña es obligatoria' })
   @IsString({ message: 'La contraseña debe ser una cadena de texto' })

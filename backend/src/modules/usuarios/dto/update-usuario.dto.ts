@@ -5,6 +5,8 @@ import {
   IsOptional,
   IsBoolean,
   IsIn,
+  IsUUID,
+  ValidateIf,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ROLES } from '../../../common/constants/roles.constant.js';
@@ -12,7 +14,7 @@ import { ROLES } from '../../../common/constants/roles.constant.js';
 export class UpdateUsuarioDto {
   @ApiPropertyOptional({
     description: 'Nombre completo del funcionario o administrador SENA',
-    example: 'Carlos Arturo Díaz Herrera',
+    example: 'Nombre completo',
   })
   @IsString({ message: 'El nombre debe ser una cadena de texto' })
   @IsOptional()
@@ -21,7 +23,7 @@ export class UpdateUsuarioDto {
 
   @ApiPropertyOptional({
     description: 'Correo electrónico institucional SENA',
-    example: 'cdiaz@sena.edu.co',
+    example: 'correo@sena.edu.co',
   })
   @IsEmail({}, { message: 'El correo electrónico no tiene un formato válido' })
   @IsOptional()
@@ -29,7 +31,7 @@ export class UpdateUsuarioDto {
 
   @ApiPropertyOptional({
     description: 'Nueva contraseña de acceso (si se desea cambiar)',
-    example: 'NuevaClave2026*',
+    example: 'Contraseña segura',
     minLength: 6,
   })
   @IsString({ message: 'La contraseña debe ser una cadena de texto' })
@@ -56,4 +58,16 @@ export class UpdateUsuarioDto {
   @IsBoolean({ message: 'El estado activo debe ser verdadero o falso' })
   @IsOptional()
   activo?: boolean;
+
+  @ApiPropertyOptional({ description: 'Regional del SENA' })
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== undefined && v !== null && String(v).trim() !== '')
+  @IsUUID('4', { message: 'Selecciona una Regional válida.' })
+  regionalId?: string;
+
+  @ApiPropertyOptional({ description: 'Centro de formación' })
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== undefined && v !== null && String(v).trim() !== '')
+  @IsUUID('4', { message: 'Selecciona un Centro válido.' })
+  centroId?: string;
 }

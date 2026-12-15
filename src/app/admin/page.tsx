@@ -1,45 +1,29 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
 import { MetricCard } from "@/components/admin/MetricCard";
 import { QuickActionCard } from "@/components/admin/QuickActionCard";
 import { AdminBanner } from "@/components/admin/AdminBanner";
-import { BackButton } from "@/components/admin/BackButton";
-import {
-  BarChart2,
-  ClipboardCheck,
-  ClipboardList,
-  ClipboardX,
-  Megaphone,
-  User,
-  UserRound,
-  Users,
-  Zap,
-} from "lucide-react";
+import { LogoutButton } from "@/components/auth/LogoutButton";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { rolLabel } from "@/lib/roles";
+import { apiClient } from "@/lib/api-client";
+import { BarChart2, Loader2, RefreshCw, Zap } from "lucide-react";
 
-const METRICS = [
-  {
-    id: "total",
-    label: "Usuarios",
-    value: 250,
-    icon: "lucide:users", // o "solar:users-group-two-rounded-bold"
-  },
-  {
-    id: "unanswered",
-    label: "no han respondido encuestas",
-    value: 27,
-    icon: "lucide:clipboard-x",
-  },
-  {
-    id: "inprogress",
-    label: "han respondido 0/3 encuestas",
-    value: 110,
-    icon: "lucide:clipboard-list",
-  },
-  {
-    id: "completed",
-    label: "han respondido 0/6 encuestas",
-    value: 50,
-    icon: "lucide:clipboard-check",
-  },
-] as const;
+interface EstadisticasPanel {
+  aprendicesActivos: number;
+  fichasActivas: number;
+  usuariosActivos: number;
+  caracterizacionesCompletas: number;
+  caracterizacionesEnCurso: number;
+  caracterizacionesPendienteActualizar: number;
+  aprendicesSinIniciar: number;
+  aprendicesConCaracterizacionCompleta: number;
+  aprendicesConCaracterizacionEnCurso: number;
+  aprendicesConCaracterizacionPendienteActualizar: number;
+  generadoEn: string;
+  cacheTtlSegundos: number;
+}
 
 const QUICK_ACTIONS = [
   {
@@ -49,7 +33,7 @@ const QUICK_ACTIONS = [
     description:
       "Accede y completa tus caracterizaciones de salud, socioeconómica, y perfil formativo.",
     buttonLabel: "Ir a Formularios",
-    icon: "lucide:clipboard-edit", // Ícono estilo portapapeles con edición
+    icon: "lucide:clipboard-edit",
   },
   {
     id: "results",
@@ -58,14 +42,14 @@ const QUICK_ACTIONS = [
     description:
       "Consulta tu historial de datos y el estado de tus caracterizaciones completadas.",
     buttonLabel: "Ver Resultados",
-    icon: "lucide:file-search", // Ícono estilo reporte y lupa
+    icon: "lucide:file-search",
   },
   {
     id: "aprendices",
     href: "/admin/aprendices",
     title: "Cargar Aprendices",
     description:
-      "Carga masiva por CSV, generador por fichas y matrícula en la base de datos de Supabase.",
+      "Carga masiva por CSV, generador por fichas y matrícula en el sistema.",
     buttonLabel: "Cargar Aprendices",
     icon: "lucide:users",
   },
@@ -76,36 +60,67 @@ const QUICK_ACTIONS = [
     description:
       "Actualiza tu información básica, localización y datos de contacto.",
     buttonLabel: "Gestionar Perfil",
-    icon: "lucide:user-cog", // Ícono estilo usuario con engranaje
+    icon: "lucide:user-cog",
   },
 ] as const;
 
 export default function AdminHomePage() {
+  const user = useCurrentUser();
+  const [stats, setStats] = useState<EstadisticasPanel | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  const cargarEstadisticas = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const data = await apiClient.get<EstadisticasPanel>("/admin/estadisticas");
+      setStats(data ?? null);
+    } catch {
+      setStats(null);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    cargarEstadisticas();
+  }, [cargarEstadisticas]);
+
+  const nombre = user?.nombre?.trim() || "—";
+  const rol = rolLabel(user?.rol);
+  const regionalCentro =
+    [user?.regional, user?.centro]
+      .filter((valor): valor is string => !!valor && valor.trim() !== "")
+      .join(" · ") || "No registrado";
+
   return (
     <div className="flex-1 space-y-8 p-8">
-      {/* ── Header / Saludo ── */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div>
-          <div className="flex items-start gap-4">
-            <BackButton href="/login" label="Cerrar sesión" />
-            <div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start gap-4">
+            <div className="min-w-0">
               <h1 className="truncate text-2xl md:text-3xl font-black text-sena-navy tracking-tight">
-                Bienvenido(a), Valentina
+                Bienvenido(a), {nombre}
               </h1>
             </div>
+            <LogoutButton className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50" />
           </div>
-          <p className="mt-2.5 flex items-center gap-2 text-sm font-medium text-gray-500 pl-[60px]">
-            <span className="font-semibold text-sena-green">Rol:</span>
-            <span className="truncate">
-              Coordinador de Bienestar al Aprendiz · Regional Cauca (CTPI)
-            </span>
-          </p>
+          <div className="mt-2.5 space-y-1 text-sm font-medium text-gray-500">
+            <p className="flex items-center gap-2">
+              <span className="font-semibold text-sena-green">Rol:</span>
+              <span className="truncate">{rol}</span>
+            </p>
+            <p className="flex items-center gap-2">
+              <span className="font-semibold text-sena-green">Regional / Centro:</span>
+              <span className="truncate">{regionalCentro}</span>
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-col items-start sm:items-end gap-3">
-          {/* ── Logotipo SENA ── */}
           <div className="flex items-center gap-2 select-none">
-            {/* Bloque de texto estilo logo institucional */}
             <div className="text-right leading-none">
               <p className="text-xl font-black text-sena-green tracking-tight">SENA</p>
               <p className="text-[10px] font-semibold text-gray-500 leading-tight max-w-[110px] text-right">
@@ -116,23 +131,45 @@ export default function AdminHomePage() {
         </div>
       </div>
 
-      {/* ── Banner de Gestión Admin ── */}
       <AdminBanner />
 
-      {/* ── Sección de Métricas ── */}
       <section aria-labelledby="metrics-heading">
         <h2 id="metrics-heading" className="mb-4 flex items-center gap-2 text-lg font-bold text-sena-navy">
           <BarChart2 size={20} className="text-sena-green" strokeWidth={2.5} />
           Información básica
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {METRICS.map((m) => (
-            <MetricCard key={m.id} {...m} />
-          ))}
-        </div>
+        {loading ? (
+          <div className="flex items-center justify-center gap-3 rounded-2xl border border-gray-100 bg-white p-8 text-sm font-semibold text-gray-500">
+            <Loader2 size={20} className="animate-spin text-sena-green" />
+            Cargando información...
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-red-100 bg-white p-8 text-center">
+            <p className="text-sm font-semibold text-red-600">No se pudo cargar. Reintentar</p>
+            <button
+              type="button"
+              onClick={cargarEstadisticas}
+              className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              <RefreshCw size={14} />
+              Reintentar
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            {[
+              { id: "aprendices", label: "Aprendices activos", value: stats?.aprendicesActivos ?? "Sin datos", icon: "lucide:users" },
+              { id: "fichas", label: "Fichas activas", value: stats?.fichasActivas ?? "Sin datos", icon: "lucide:book-open" },
+              { id: "completas", label: "Caracterizaciones completas", value: stats?.caracterizacionesCompletas ?? "Sin datos", icon: "lucide:clipboard-check" },
+              { id: "encurso", label: "Caracterizaciones en curso", value: stats?.caracterizacionesEnCurso ?? "Sin datos", icon: "lucide:clipboard-list" },
+              { id: "sininiciar", label: "Aprendices sin iniciar", value: stats?.aprendicesSinIniciar ?? "Sin datos", icon: "lucide:clipboard-x" },
+            ].map((m) => (
+              <MetricCard key={m.id} {...m} />
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* ── Sección de Accesos Rápidos ── */}
       <section aria-labelledby="actions-heading">
         <h2 id="actions-heading" className="mb-4 flex items-center gap-2 text-lg font-bold text-sena-navy">
           <Zap size={20} className="text-sena-green" strokeWidth={2.5} />

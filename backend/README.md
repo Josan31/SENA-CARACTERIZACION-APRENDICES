@@ -30,8 +30,9 @@ npm run dev:backend
 # Abrir la interfaz visual de base de datos Prisma Studio
 npm run db:studio
 
-# Sembrar catálogos oficiales y usuarios demo
-npm run db:seed
+# Sembrar catálogos oficiales + primer administrador (nunca en producción).
+# Requiere ADMIN_EMAIL, ADMIN_DOCUMENT y ADMIN_PASSWORD (sin valores por defecto).
+npm run prisma:seed
 
 # Aplicar nuevas migraciones de base de datos
 npm run db:migrate
@@ -39,14 +40,23 @@ npm run db:migrate
 
 ---
 
-## 🔑 Cuentas y Credenciales Demo para Pruebas
+## 🔑 Credenciales
 
-| Rol | Documento / Usuario | Tipo Doc | Contraseña | Destino | Notas |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| **Administrador** | `admin` *(o `1098765432`)* | `CC` | `12345` | `/admin` | Acceso pleno a tableros y gestión. |
-| **Aprendiz Demo 1** | `109989001` *(o `aprendiz`)* | `TI` | `123456` | `/aprendiz` | Valentina Gómez Mejía (ADSO). |
-| **Aprendiz Demo 2** | `109989002` | `CC` | `123456` | `/aprendiz` | Aprendiz Dos Demo (Logística). |
-| **Aprendiz Demo 3** | `109989003` | `CE` | `123456` | `/aprendiz` | Aprendiz Tres Demo (Extranjero). |
+No se incluyen usuarios, contraseñas ni credenciales precargadas. Los campos de acceso salen vacíos.
+
+### Primer administrador (seed)
+
+El seed **no** crea credenciales de ejemplo y **no** se ejecuta automáticamente en producción (`NODE_ENV=production` aborta). Define, sin valores por defecto; si falta alguna, el seed falla con error claro:
+
+```bash
+ADMIN_EMAIL=<correo>
+ADMIN_DOCUMENT=<documento>
+ADMIN_PASSWORD=<contraseña>
+```
+
+### Acceso
+
+Usa tu propio correo `<correo>` y tu contraseña `<contraseña>`. Los datos de prueba que siembra el seed son ficticios y no crean credenciales de acceso de ejemplo. Acceso a `/admin` según el rol de la cuenta creada.
 
 > [!NOTE]
 > **Validación Cruzada de Documento:** Si un aprendiz matriculado con `TI` intenta ingresar seleccionando `CC` en el desplegable (o viceversa), el backend detecta la discrepancia y le exige seleccionar el tipo con el que figura matriculado en el SENA.

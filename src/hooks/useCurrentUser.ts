@@ -26,7 +26,7 @@ export function useCurrentUser(): UserAccount | null {
 
 /**
  * Derives up to two uppercase initials from a full name.
- * e.g. "Carlos Alberto Restrepo" → "CR"
+ * e.g. "Nombre Apellido" → "NA"
  */
 export function getInitials(nombre: string): string {
   const parts = nombre.trim().split(/\s+/);

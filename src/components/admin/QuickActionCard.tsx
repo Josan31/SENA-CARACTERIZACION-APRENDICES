@@ -12,14 +12,14 @@ interface QuickActionCardProps {
 
 export function QuickActionCard({ href, title, description, buttonLabel, icon }: QuickActionCardProps) {
   return (
-    <article className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-[#fcfeff] p-6 shadow-xs border border-gray-100/80 transition-all hover:shadow-md">
+    <article className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-[#fcfeff] p-4 sm:p-6 shadow-xs border border-gray-100/80 transition-all hover:shadow-md">
 
       {/* Pestaña triangular verde en la esquina superior izquierda */}
       <div className="absolute top-0 left-0 h-0 w-0 border-t-[22px] border-t-sena-green border-r-[22px] border-r-transparent" aria-hidden="true" />
 
       {/* Círculo con ícono y gradiente SVG inline + título y descripción */}
-      <div className="flex items-start gap-4 mt-1">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full shadow-xs" style={{ backgroundColor: "#dff5ed" }}>
+      <div className="flex items-start gap-3.5 sm:gap-4 mt-1">
+        <div className="flex h-12 w-12 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full shadow-xs" style={{ backgroundColor: "#dff5ed" }}>
           <Icon icon={icon} width="30" height="30" style={{ stroke: "url(#quick-icon-gradient)", fill: "url(#quick-icon-gradient)" }} />
           <svg width="0" height="0" className="absolute">
             <defs>

@@ -4,6 +4,7 @@
 import { Icon } from "@iconify/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 
 // href omitido = vuelve al historial, "/login" = cierra sesión, cualquier otra ruta = navega directo
 interface BackButtonProps {
@@ -18,22 +19,8 @@ const baseClass =
 export function BackButton({ href, label = "Volver" }: BackButtonProps) {
   const router = useRouter();
 
-  // Limpia la sesión y redirige al login
   if (href === "/login") {
-    return (
-      <button
-        type="button"
-        aria-label="Cerrar sesión"
-        title="Cerrar sesión"
-        className={baseClass}
-        onClick={() => {
-          try { localStorage.removeItem("sena_user"); } catch { /* ignorar */ }
-          router.push("/login");
-        }}
-      >
-        <Icon icon="lucide:arrow-left" width={20} height={20} />
-      </button>
-    );
+    return <LogoutButton className={baseClass} />;
   }
 
   // Navega a la ruta indicada

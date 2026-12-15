@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
   Body,
   Param,
   UseGuards,
@@ -17,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { CaracterizacionesService } from './caracterizaciones.service.js';
 import { CreateCaracterizacionDto } from './dto/create-caracterizacion.dto.js';
+import { ActualizarCaracterizacionPropiaDto } from './dto/actualizar-caracterizacion-propia.dto.js';
 import { CaracterizacionResponseDto } from './dto/caracterizacion-response.dto.js';
 import {
   JwtAuthGuard,
@@ -39,9 +41,9 @@ export class CaracterizacionesController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Guardar caracterización completa (Transacción Atómica)',
+    summary: 'Guardar caracterización completa',
     description:
-      'Registra todas las respuestas de los 4 módulos (básica, salud, socioeconómica, formativa) mapeándolas a sus ~14 tablas satélite en una única transacción de base de datos.',
+      'Registra todas las respuestas de los 4 módulos (básica, salud, socioeconómica, formativa) en un solo paso.',
   })
   @ApiResponse({
     status: 201,
@@ -61,6 +63,25 @@ export class CaracterizacionesController {
       statusCode: HttpStatus.CREATED,
       data,
       message: 'Caracterización guardada exitosamente',
+    };
+  }
+
+  @Patch('mi-caracterizacion')
+  @ApiOperation({
+    summary: 'Actualizar mi propia caracterización',
+    description:
+      'Actualización parcial de la caracterización del aprendiz autenticado. El id se toma de la sesión. Campos no editables se rechazan. Cada cambio queda auditado; si no cambia nada no se registra evento.',
+  })
+  @ApiResponse({ status: 200, description: 'Caracterización actualizada' })
+  async actualizarMiCaracterizacion(
+    @Body() dto: ActualizarCaracterizacionPropiaDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const data = await this.caracterizacionesService.actualizarMiCaracterizacion(dto, user);
+    return {
+      statusCode: HttpStatus.OK,
+      data,
+      message: 'Caracterización actualizada correctamente',
     };
   }
 
@@ -91,13 +112,13 @@ export class CaracterizacionesController {
     ROLES.COORDINADOR,
   )
   @ApiOperation({
-    summary: 'Consultar caracterización por ID (Solo Funcionarios/Admin)',
+    summary: 'Consultar caracterización (solo personal autorizado)',
     description:
       'Retorna la vista detallada de una caracterización específica incluyendo todas sus relaciones satélites.',
   })
   @ApiParam({
     name: 'id',
-    description: 'UUID de la caracterización',
+    description: 'Código de la caracterización',
   })
   @ApiResponse({
     status: 200,

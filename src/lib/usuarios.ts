@@ -5,6 +5,7 @@
  */
 
 import { apiClient } from './api-client';
+import { ADMIN_ROLE_VALUES, rolLabel } from './roles';
 
 export interface Usuario {
   id: string;
@@ -12,6 +13,10 @@ export interface Usuario {
   correo: string;
   rol: 'admin' | 'lider_bienestar' | 'coordinacion' | 'direccion_regional' | 'calidad' | string;
   activo: boolean;
+  regionalId?: string | null;
+  centroId?: string | null;
+  regional?: string | null;
+  centro?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -22,6 +27,8 @@ export interface CreateUsuarioInput {
   password: string;
   rol: string;
   activo?: boolean;
+  regionalId?: string;
+  centroId?: string;
 }
 
 export interface UpdateUsuarioInput {
@@ -30,20 +37,17 @@ export interface UpdateUsuarioInput {
   password?: string;
   rol?: string;
   activo?: boolean;
+  regionalId?: string;
+  centroId?: string;
 }
 
-export const ROLES_CATALOG = [
-  { value: 'admin', label: 'Administrador del Sistema' },
-  { value: 'lider_bienestar', label: 'Líder de Bienestar' },
-  { value: 'coordinacion', label: 'Coordinador Académico' },
-  { value: 'direccion_regional', label: 'Director Regional' },
-  { value: 'calidad', label: 'Gestor de Calidad' },
-] as const;
+export const ROLES_CATALOG = ADMIN_ROLE_VALUES.map((value) => ({
+  value,
+  label: rolLabel(value),
+}));
 
-export function formatRol(rol: string): string {
-  const match = ROLES_CATALOG.find((r) => r.value === rol);
-  if (match) return match.label;
-  return rol.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
+export function formatRol(rol?: string | null): string {
+  return rolLabel(rol);
 }
 
 /**

@@ -14,13 +14,19 @@ async function ejecutarPruebas() {
   console.log('===============================================================\n');
 
   // --- 1. Autenticación de Administrador ---
-  console.log('1️⃣  [AUTH] Iniciando sesión como Administrador (admin.demo@ejemplo.com)...');
+  // Credenciales SOLO desde entorno; sin valores por defecto ni usuarios demo precargados.
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword) {
+    throw new Error('Define ADMIN_EMAIL y ADMIN_PASSWORD en el entorno (sin valores por defecto).');
+  }
+  console.log(`1️⃣  [AUTH] Iniciando sesión como Administrador (${adminEmail})...`);
   const loginAdminRes = await fetch(`${BASE_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      identificador: 'admin.demo@ejemplo.com',
-      password: 'demo-no-produccion',
+      identificador: adminEmail,
+      password: adminPassword,
     }),
   });
   const loginAdminData = await loginAdminRes.json();
@@ -49,6 +55,8 @@ async function ejecutarPruebas() {
 
   // Asegurar limpieza de usuario de prueba si existiera de una ejecución previa
   const testEmail = 'coordinador.test@sena.edu.co';
+  // Contraseña efímera generada en memoria para el usuario creado y borrado por la prueba; no se imprime ni se guarda.
+  const testPassword = `E2E-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const previo = usuariosData.data.find(u => u.correo === testEmail);
   if (previo) {
     await fetch(`${BASE_URL}/usuarios/${previo.id}`, {
@@ -68,7 +76,7 @@ async function ejecutarPruebas() {
     body: JSON.stringify({
       nombre: 'Coordinador Pruebas E2E',
       correo: testEmail,
-      password: 'PasswordSegura2026*',
+      password: testPassword,
       rol: 'coordinacion',
       activo: true,
     }),
@@ -95,7 +103,7 @@ async function ejecutarPruebas() {
     body: JSON.stringify({
       nombre: 'Duplicado',
       correo: testEmail,
-      password: 'OtraPassword123*',
+      password: testPassword,
       rol: 'calidad',
     }),
   });
@@ -111,7 +119,7 @@ async function ejecutarPruebas() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       identificador: testEmail,
-      password: 'PasswordSegura2026*',
+      password: testPassword,
     }),
   });
   const loginNuevoData = await loginNuevoRes.json();
@@ -157,7 +165,7 @@ async function ejecutarPruebas() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       identificador: testEmail,
-      password: 'PasswordSegura2026*',
+      password: testPassword,
     }),
   });
   if (loginBloqueadoRes.status !== 401) {

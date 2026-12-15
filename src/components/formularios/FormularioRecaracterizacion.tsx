@@ -112,7 +112,7 @@ export default function FormularioRecaracterizacion() {
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 flex items-start gap-3">
           <AlertTriangle size={20} className="text-amber-600 shrink-0 mt-0.5" />
           <div className="text-xs text-amber-900 leading-relaxed">
-            <strong>Recaracterización Obligatoria cada 6 meses:</strong> De acuerdo con el protocolo de Bienestar al Aprendiz SENA, tu caracterización inicial (Radicado <code>RAD-SENA-2026-789412</code>) requiere renovación de datos para mantener activos tus beneficios institucionales y apoyos de sostenimiento.
+            <strong>Recaracterización Obligatoria cada 6 meses:</strong> De acuerdo con el protocolo de Bienestar al Aprendiz SENA, tu caracterización inicial (Radicado <code>Pendiente de radicado</code>) requiere renovación de datos para mantener activos tus beneficios institucionales y apoyos de sostenimiento.
           </div>
         </div>
 

@@ -6,16 +6,22 @@ export function AdminBanner() {
     // Sección principal del banner con degradado verde institucional y esquinas redondeadas
     <section
       aria-labelledby="welcome-heading"
-      className="relative flex flex-col lg:flex-row items-center justify-between gap-6 rounded-3xl p-6 md:p-8 shadow-xs border border-gray-100/80 mb-8 overflow-hidden"
+      className="relative flex flex-col lg:flex-row items-center justify-between gap-4 sm:gap-6 rounded-3xl p-5 sm:p-6 md:p-8 shadow-xs border border-gray-100/80 mb-6 md:mb-8 overflow-hidden"
       style={{ background: "linear-gradient(135deg, #c9ede5 0%, #d9f5ef 50%, #ecfaf4 100%)" }}
     >
       {/* Bloque izquierdo: ícono de megáfono + título y descripción institucional */}
-      <div className="flex items-start gap-5 flex-1 min-w-0 z-10 lg:pr-72">
+      <div className="flex flex-col sm:flex-row items-start gap-3.5 sm:gap-5 flex-1 min-w-0 z-10 lg:pr-72">
 
-        {/* Contenedor del megáfono con ancho fijo para no empujar el texto */}
-        <div className="relative shrink-0 self-stretch" style={{ width: "88px" }}>
-          <div className="absolute -top-2 -left-1 w-24 h-24 drop-shadow-lg pointer-events-none">
-            <Image src="/admin-images/left-megaphone.png" alt="Megáfono" fill className="object-contain" />
+        {/* Contenedor del megáfono adaptable en móvil */}
+        <div className="relative shrink-0 w-14 h-14 sm:w-[88px] sm:self-stretch">
+          <div className="sm:absolute sm:-top-2 sm:-left-1 w-14 h-14 sm:w-24 sm:h-24 drop-shadow-lg pointer-events-none">
+            <Image
+              src="/admin-images/left-megaphone.png"
+              alt="Megáfono"
+              fill
+              sizes="(max-width: 640px) 56px, 96px"
+              className="object-contain"
+            />
           </div>
         </div>
 
@@ -39,6 +45,7 @@ export function AdminBanner() {
           src="/admin-images/card-bienvenida-ilustracion.png"
           alt="Ilustración de gestión institucional"
           fill
+          sizes="380px"
           className="object-contain object-bottom drop-shadow-lg"
           priority
         />
@@ -46,7 +53,13 @@ export function AdminBanner() {
 
       {/* Textura de ruido sutil sobre el degradado para darle profundidad visual */}
       <div className="absolute inset-0 pointer-events-none z-0 opacity-40 mix-blend-multiply rounded-3xl overflow-hidden" aria-hidden="true">
-        <Image src="/login-images/bg-noise-login.png" alt="" fill className="object-cover" />
+        <Image
+          src="/login-images/bg-noise-login.png"
+          alt="Textura decorativa de fondo"
+          fill
+          sizes="100vw"
+          className="object-cover"
+        />
       </div>
 
       {/* Orbe blanco difuminado en la esquina superior izquierda como acento decorativo */}

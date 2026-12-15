@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   Users,
@@ -29,9 +29,11 @@ import {
   Check,
   FileUp,
   Key,
-  Lock,
 } from "lucide-react";
 import * as XLSX from "xlsx";
+import { apiClient } from "@/lib/api-client";
+import { safeErrorMessage } from "@/lib/error-messages";
+import { listFichasActivas, desactivarFicha } from "@/lib/fichas";
 
 interface FichaInfo {
   id: string;
@@ -107,7 +109,10 @@ export default function CargaAprendicesPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const initialLoadStarted = useRef(false);
+  const lastCriteria = useRef({ search: "", ficha: "todas" });
 
   // Mensaje de notificación toast/banner
   const [feedback, setFeedback] = useState<{
@@ -159,28 +164,37 @@ export default function CargaAprendicesPage() {
 
   // ── ESTADOS MODAL ELIMINACIÓN DE FICHA COMPLETA ──
   const [deletingFichaModal, setDeletingFichaModal] = useState<{
+    id: string;
     numeroFicha: string;
     programa: string;
     totalAprendices: number;
   } | null>(null);
   const [isDeletingFicha, setIsDeletingFicha] = useState(false);
 
-  // Cargar fichas disponibles
-  async function loadFichas() {
+  // Cargar fichas activas reales desde NestJS
+  async function loadFichas(): Promise<void> {
     try {
-      const res = await fetch("/api/admin/fichas");
-      const data = await res.json();
-      if (data.success && data.fichas) {
-        setFichas(data.fichas);
-        if (data.fichas.length > 0) {
-          if (!genFicha) setGenFicha(data.fichas[0].numeroFicha);
-          if (!singleForm.ficha) {
-            setSingleForm((prev) => ({ ...prev, ficha: data.fichas[0].numeroFicha }));
-          }
+      const lista = await listFichasActivas();
+      const listaFichas: FichaInfo[] = (lista ?? []).map((f) => ({
+        id: f.id,
+        numeroFicha: f.numeroFicha,
+        programa: f.programa ?? "",
+        jornada: f.jornada ?? "",
+        modalidad: f.modalidad ?? "",
+        nivelFormacion: f.nivelFormacion ?? "",
+        instructorResponsable: f.instructorResponsable ?? "",
+        totalAprendices: f.totalAprendices ?? 0,
+      }));
+      setFichas(listaFichas);
+      if (listaFichas.length > 0) {
+        if (!genFicha) setGenFicha(listaFichas[0].numeroFicha);
+        if (!singleForm.ficha) {
+          setSingleForm((prev) => ({ ...prev, ficha: listaFichas[0].numeroFicha }));
         }
       }
     } catch (err) {
       console.error("Error al cargar fichas:", err);
+      setLoadError("No se pudo cargar la información, intenta de nuevo.");
     }
   }
 
@@ -198,34 +212,68 @@ export default function CargaAprendicesPage() {
         search: searchVal,
         ficha: fichaVal,
       });
-      const res = await fetch(`/api/admin/aprendices?${params.toString()}`);
-      const data = await res.json();
-      if (data.success) {
-        setAprendices(data.aprendices || []);
-        if (data.pagination) {
-          setTotalPages(data.pagination.totalPages || 1);
-        }
-        if (data.stats) {
-          setStats(data.stats);
-        }
+      const res = await fetch(`/api/admin/aprendices?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok || !data?.success) {
+        throw new Error(
+          data?.error || "No se pudo cargar la información, intenta de nuevo.",
+        );
+      }
+
+      setLoadError(null);
+      setAprendices(data.aprendices || []);
+      if (data.pagination) {
+        setTotalPages(data.pagination.totalPages || 1);
+      }
+      if (data.stats) {
+        setStats(data.stats);
       }
     } catch (err) {
       console.error("Error al consultar aprendices:", err);
+      setLoadError("No se pudo cargar la información, intenta de nuevo.");
+      setAprendices([]);
+      setTotalPages(1);
     } finally {
       setIsLoading(false);
     }
   }
 
+  async function retryLoad() {
+    setLoadError(null);
+    await loadAprendices(page, search, selectedFichaFilter);
+    await loadFichas();
+  }
+
   useEffect(() => {
-    loadFichas();
-    loadAprendices(1, "", "todas");
+    if (initialLoadStarted.current) return;
+    initialLoadStarted.current = true;
+
+    void (async () => {
+      // Primero la tabla (crítico) y luego el filtro de fichas, para que el
+      // usuario vea los datos sin esperar la segunda consulta.
+      await loadAprendices(1, "", "todas");
+      await loadFichas();
+    })();
   }, []);
 
-  // Manejo de búsqueda con rebote
+  // Manejo de búsqueda con rebote. La primera carga ya la hace el efecto inicial,
+  // por eso se comparan los criterios contra el último valor aplicado.
   useEffect(() => {
+    const criteria = { search, ficha: selectedFichaFilter };
+    if (
+      criteria.search === lastCriteria.current.search &&
+      criteria.ficha === lastCriteria.current.ficha
+    ) {
+      return;
+    }
+    lastCriteria.current = criteria;
+
     const timer = setTimeout(() => {
       setPage(1);
-      loadAprendices(1, search, selectedFichaFilter);
+      loadAprendices(1, criteria.search, criteria.ficha);
     }, 350);
     return () => clearTimeout(timer);
   }, [search, selectedFichaFilter]);
@@ -241,7 +289,7 @@ export default function CargaAprendicesPage() {
   // Descargar plantilla oficial
   // ─────────────────────────────────────────────────────────
   function handleDownloadTemplate() {
-    const defaultFicha = fichas[0]?.numeroFicha || "3210115";
+    const defaultFicha = fichas[0]?.numeroFicha || "";
     const header = "Tipo de Documento,Número de Documento,Nombre,Apellidos,Celular,Correo Electrónico,Estado\n";
     const rows = [
       `CC,1114000250,JUAN DAVID,QUINTERO LAVERDE,3003173063,jlqexelente10@gmail.com,FORMACIÓN`,
@@ -411,11 +459,6 @@ export default function CargaAprendicesPage() {
         }
 
         const warnings: string[] = [];
-        if (!celNumerico) {
-          // En exportaciones oficiales de SofiaPlus algunos aprendices no tienen teléfono registrado inicialmente
-          celNumerico = "3000000000";
-          warnings.push("Sin celular en SofiaPlus (se asignó 3000000000)");
-        }
 
         // Correo
         const correo = String(row[idxCorreo >= 0 ? idxCorreo : 5] || "").trim().toLowerCase();
@@ -428,7 +471,7 @@ export default function CargaAprendicesPage() {
           (idxFicha >= 0 ? row[idxFicha] : "") ||
             detectedFichaNum ||
             fichas[0]?.numeroFicha ||
-            "3210115"
+            ""
         ).trim();
 
         // ── Validaciones por fila ──
@@ -450,8 +493,8 @@ export default function CargaAprendicesPage() {
           errors.push("Correo electrónico inválido");
         }
 
-        // 4. Celular colombiano (10 dígitos)
-        if (celNumerico.length !== 10) {
+        // 4. Celular colombiano (10 dígitos) — opcional, no se inventa
+        if (celNumerico && celNumerico.length !== 10) {
           errors.push("Celular debe tener 10 dígitos colombianos");
         }
 
@@ -495,16 +538,15 @@ export default function CargaAprendicesPage() {
       // ── Verificar Duplicados contra la Base de Datos de Supabase ──
       setIsCheckingDuplicates(true);
       try {
-        const dupRes = await fetch("/api/admin/aprendices/check-duplicates", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            documents: docsToCheck,
-            emails: emailsToCheck,
-          }),
+        const dupData = await apiClient.post<{
+          success: boolean;
+          existingDocuments?: string[];
+          existingEmails?: string[];
+        }>("/aprendices/check-duplicates", {
+          documents: docsToCheck,
+          emails: emailsToCheck,
         });
 
-        const dupData = await dupRes.json();
         if (dupData.success) {
           const dbDocsSet = new Set(dupData.existingDocuments || []);
           const dbEmailsSet = new Set(dupData.existingEmails || []);
@@ -548,7 +590,7 @@ export default function CargaAprendicesPage() {
     if (validRows.length === 0) {
       setFeedback({
         type: "error",
-        message: "No hay filas válidas para cargar en la base de datos.",
+        message: "No hay filas válidas para cargar.",
       });
       return;
     }
@@ -557,40 +599,42 @@ export default function CargaAprendicesPage() {
     setFeedback(null);
 
     try {
-      const res = await fetch("/api/admin/aprendices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: "bulk",
-          aprendices: validRows,
-          fichaNumero: detectedFichaInfo?.numeroFicha || validRows[0]?.ficha,
-          programaNombre: detectedFichaInfo?.programa || "",
-        }),
+      const data = await apiClient.post<{
+        success: boolean;
+        message?: string;
+        creados: number;
+        actualizados: number;
+        errores?: string[];
+      }>("/aprendices", {
+        mode: "bulk",
+        aprendices: validRows.map((row) => ({
+          documento: row.documento,
+          tipoDoc: row.tipoDoc,
+          nombre: row.nombre,
+          correo: row.correo,
+          telefono: row.telefono,
+          ficha: row.ficha,
+          sexo: row.sexo,
+        })),
+        fichaNumero: detectedFichaInfo?.numeroFicha || validRows[0]?.ficha,
+        programaNombre: detectedFichaInfo?.programa || "",
       });
 
-      const data = await res.json();
-      if (data.success) {
-        const loadedFicha = detectedFichaInfo?.numeroFicha || validRows[0]?.ficha || "todas";
-        setFeedback({
-          type: "success",
-          message: `¡Carga completada en Supabase! ${data.creados} nuevos aprendices matriculados en la ficha ${loadedFicha}, ${data.actualizados} registros actualizados. Los aprendices pueden ingresar con su número de documento; su contraseña predeterminada es su documento o su primer nombre.`,
-        });
-        setExcelFile(null);
-        setExcelRows([]);
-        setDetectedFichaInfo(null);
-        setSelectedFichaFilter(loadedFicha);
-        loadFichas();
-        loadAprendices(1, "", loadedFicha);
-      } else {
-        setFeedback({
-          type: "error",
-          message: data.error || "Ocurrió un error al guardar en Supabase.",
-        });
-      }
+      const loadedFicha = detectedFichaInfo?.numeroFicha || validRows[0]?.ficha || "todas";
+      setFeedback({
+        type: "success",
+        message: data.message || `¡Carga completada! ${data.creados} nuevos aprendices matriculados en la ficha ${loadedFicha}, ${data.actualizados} registros actualizados.`,
+      });
+      setExcelFile(null);
+      setExcelRows([]);
+      setDetectedFichaInfo(null);
+      setSelectedFichaFilter(loadedFicha);
+      loadFichas();
+      loadAprendices(1, "", loadedFicha);
     } catch (err: any) {
       setFeedback({
         type: "error",
-        message: err.message || "Error al conectar con la base de datos.",
+        message: safeErrorMessage(err, "No se pudo cargar la información."),
       });
     } finally {
       setIsSubmitting(false);
@@ -610,28 +654,22 @@ export default function CargaAprendicesPage() {
     setFeedback(null);
 
     try {
-      const res = await fetch("/api/admin/aprendices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await apiClient.post<{ success: boolean; message?: string }>(
+        "/aprendices",
+        {
           mode: "generate",
           fichaNumero: genFicha,
           count: genCount,
-        }),
-      });
+        },
+      );
 
-      const data = await res.json();
-      if (data.success) {
-        setFeedback({
-          type: "success",
-          message: data.message || `Se crearon ${genCount} aprendices en Supabase exitosamente.`,
-        });
-        loadAprendices(1, search, selectedFichaFilter);
-      } else {
-        setFeedback({ type: "error", message: data.error || "Error al generar aprendices." });
-      }
+      setFeedback({
+        type: "success",
+        message: data.message || `Se crearon ${genCount} aprendices exitosamente.`,
+      });
+      loadAprendices(1, search, selectedFichaFilter);
     } catch (err: any) {
-      setFeedback({ type: "error", message: err.message || "Error de red al generar registros." });
+      setFeedback({ type: "error", message: safeErrorMessage(err, "No se pudieron generar los registros.") });
     } finally {
       setIsSubmitting(false);
     }
@@ -651,35 +689,29 @@ export default function CargaAprendicesPage() {
     setFeedback(null);
 
     try {
-      const res = await fetch("/api/admin/aprendices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await apiClient.post<{ success: boolean; message?: string }>(
+        "/aprendices",
+        {
           mode: "single",
           aprendiz: singleForm,
-        }),
-      });
+        },
+      );
 
-      const data = await res.json();
-      if (data.success) {
-        setFeedback({
-          type: "success",
-          message: data.message || "Aprendiz registrado exitosamente en Supabase.",
-        });
-        setSingleForm((prev) => ({
-          ...prev,
-          documento: "",
-          nombre: "",
-          correo: "",
-          telefono: "",
-        }));
-        loadFichas();
-        loadAprendices(1, search, selectedFichaFilter);
-      } else {
-        setFeedback({ type: "error", message: data.error || "Error al registrar el aprendiz." });
-      }
+      setFeedback({
+        type: "success",
+        message: data.message || "Aprendiz registrado exitosamente.",
+      });
+      setSingleForm((prev) => ({
+        ...prev,
+        documento: "",
+        nombre: "",
+        correo: "",
+        telefono: "",
+      }));
+      loadFichas();
+      loadAprendices(1, search, selectedFichaFilter);
     } catch (err: any) {
-      setFeedback({ type: "error", message: err.message || "Error al conectar con la base de datos." });
+      setFeedback({ type: "error", message: safeErrorMessage(err, "No se pudo guardar la información.") });
     } finally {
       setIsSubmitting(false);
     }
@@ -693,12 +725,12 @@ export default function CargaAprendicesPage() {
     setEditForm({
       nombre: ap.nombreCompleto,
       documento: ap.documento,
-      tipoDoc: ap.tipoDocumento || "CC",
+      tipoDoc: ap.tipoDocumento || "",
       correo: ap.correo,
-      telefono: ap.telefono === "No registrado" ? "" : ap.telefono,
-      ficha: ap.ficha === "Sin Ficha" ? fichas[0]?.numeroFicha || "" : ap.ficha,
-      sexo: ap.sexo || "Hombre",
-      fechaNacimiento: "2003-01-01",
+      telefono: ap.telefono ?? "",
+      ficha: ap.ficha ?? "",
+      sexo: ap.sexo || "",
+      fechaNacimiento: "",
     });
   }
 
@@ -708,11 +740,9 @@ export default function CargaAprendicesPage() {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/admin/aprendices", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: editingAprendiz.id,
+      const data = await apiClient.put<{ success: boolean; message?: string }>(
+        `/aprendices/${encodeURIComponent(editingAprendiz.id)}`,
+        {
           documento: editForm.documento,
           tipoDoc: editForm.tipoDoc,
           nombre: editForm.nombre,
@@ -721,22 +751,17 @@ export default function CargaAprendicesPage() {
           ficha: editForm.ficha,
           sexo: editForm.sexo,
           fechaNacimiento: editForm.fechaNacimiento,
-        }),
-      });
+        },
+      );
 
-      const data = await res.json();
-      if (data.success) {
-        setFeedback({
-          type: "success",
-          message: data.message || "Datos del aprendiz actualizados en Supabase.",
-        });
-        setEditingAprendiz(null);
-        loadAprendices(page, search, selectedFichaFilter);
-      } else {
-        setFeedback({ type: "error", message: data.error || "Error al actualizar." });
-      }
+      setFeedback({
+        type: "success",
+        message: data.message || "Datos del aprendiz actualizados.",
+      });
+      setEditingAprendiz(null);
+      loadAprendices(page, search, selectedFichaFilter);
     } catch (err: any) {
-      setFeedback({ type: "error", message: err.message || "Error al guardar cambios." });
+      setFeedback({ type: "error", message: safeErrorMessage(err, "No se pudieron guardar los cambios.") });
     } finally {
       setIsSubmitting(false);
     }
@@ -750,59 +775,48 @@ export default function CargaAprendicesPage() {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch(
-        `/api/admin/aprendices?documento=${encodeURIComponent(deletingAprendiz.documento)}`,
-        { method: "DELETE" }
+      const data = await apiClient.delete<{ success: boolean; message?: string }>(
+        `/aprendices?documento=${encodeURIComponent(deletingAprendiz.documento)}`,
       );
-      const data = await res.json();
-      if (data.success) {
-        setFeedback({
-          type: "success",
-          message: data.message || "Aprendiz eliminado correctamente de Supabase.",
-        });
-        setDeletingAprendiz(null);
-        loadFichas();
-        loadAprendices(page, search, selectedFichaFilter);
-      } else {
-        setFeedback({ type: "error", message: data.error || "No se pudo eliminar el aprendiz." });
-      }
+
+      setFeedback({
+        type: "success",
+        message: data.message || "Aprendiz eliminado correctamente.",
+      });
+      setDeletingAprendiz(null);
+      loadFichas();
+      loadAprendices(page, search, selectedFichaFilter);
     } catch (err: any) {
-      setFeedback({ type: "error", message: err.message || "Error al procesar la eliminación." });
+      setFeedback({ type: "error", message: safeErrorMessage(err, "No se pudo completar la eliminación.") });
     } finally {
       setIsSubmitting(false);
     }
   }
 
   // ─────────────────────────────────────────────────────────
-  // ELIMINACIÓN DE FICHA COMPLETA (CON CONFIRMACIÓN Y CONTEO)
+  // DESACTIVACIÓN DE FICHA (BORRADO LÓGICO, SIN ELIMINAR)
   // ─────────────────────────────────────────────────────────
   async function handleOpenDeleteFichaModal(numeroFicha: string) {
     if (!numeroFicha) {
       setFeedback({
         type: "warning",
-        message: "Selecciona una ficha para eliminar.",
+        message: "Selecciona una ficha para desactivar.",
       });
       return;
     }
 
-    try {
-      // Consultar vista previa de cuántos aprendices se eliminarán
-      const res = await fetch(`/api/admin/fichas?numeroFicha=${encodeURIComponent(numeroFicha)}&preview=true`, {
-        method: "DELETE",
-      });
-      const data = await res.json();
-      if (data.success) {
-        setDeletingFichaModal({
-          numeroFicha: data.numeroFicha,
-          programa: data.programa,
-          totalAprendices: data.totalAprendices,
-        });
-      } else {
-        setFeedback({ type: "error", message: data.error || "Ficha no encontrada." });
-      }
-    } catch (err: any) {
-      setFeedback({ type: "error", message: "Error al consultar la ficha." });
+    const ficha = fichas.find((f) => f.numeroFicha === numeroFicha);
+    if (!ficha) {
+      setFeedback({ type: "error", message: "No se encontró la ficha." });
+      return;
     }
+
+    setDeletingFichaModal({
+      id: ficha.id,
+      numeroFicha: ficha.numeroFicha,
+      programa: ficha.programa,
+      totalAprendices: ficha.totalAprendices,
+    });
   }
 
   async function handleConfirmDeleteFicha() {
@@ -810,25 +824,18 @@ export default function CargaAprendicesPage() {
 
     setIsDeletingFicha(true);
     try {
-      const res = await fetch(
-        `/api/admin/fichas?numeroFicha=${encodeURIComponent(deletingFichaModal.numeroFicha)}`,
-        { method: "DELETE" }
-      );
-      const data = await res.json();
-      if (data.success) {
-        setFeedback({
-          type: "success",
-          message: data.message || `Ficha ${deletingFichaModal.numeroFicha} eliminada con éxito.`,
-        });
-        setDeletingFichaModal(null);
-        setSelectedFichaFilter("todas");
-        loadFichas();
-        loadAprendices(1, search, "todas");
-      } else {
-        setFeedback({ type: "error", message: data.error || "Error al eliminar la ficha." });
-      }
+      await desactivarFicha(deletingFichaModal.id);
+
+      setFeedback({
+        type: "success",
+        message: `Ficha ${deletingFichaModal.numeroFicha} desactivada. No se elimina.`,
+      });
+      setDeletingFichaModal(null);
+      setSelectedFichaFilter("todas");
+      loadFichas();
+      loadAprendices(1, search, "todas");
     } catch (err: any) {
-      setFeedback({ type: "error", message: err.message || "Error al conectar con el servidor." });
+      setFeedback({ type: "error", message: safeErrorMessage(err, "No se pudo desactivar la ficha.") });
     } finally {
       setIsDeletingFicha(false);
     }
@@ -866,13 +873,13 @@ export default function CargaAprendicesPage() {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold backdrop-blur-md">
               <Database className="h-3.5 w-3.5 text-sena-yellow" />
-              <span>Base de Datos Oficial en Supabase</span>
+              <span>Registrados en el sistema</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
               Carga y Gestión Masiva de Aprendices
             </h1>
             <p className="text-sm sm:text-base text-white/90 max-w-2xl leading-relaxed">
-              Importa fichas completas desde Excel (.xlsx / .xls de SofiaPlus), valida datos por fila, edita aprendices, elimina registros o fichas completas y sincroniza en tiempo real con Supabase.
+              Importa fichas completas desde Excel (.xlsx / .xls de SofiaPlus), valida datos por fila, edita aprendices, elimina registros o fichas completas y los guarda automáticamente en el sistema.
             </p>
           </div>
 
@@ -908,7 +915,7 @@ export default function CargaAprendicesPage() {
           <div>
             <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Aprendices</p>
             <h3 className="text-2xl font-black text-sena-navy mt-1">{stats.totalAprendices}</h3>
-            <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">En Supabase PostgreSQL</p>
+            <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Registrados en el sistema</p>
           </div>
           <div className="h-12 w-12 rounded-2xl bg-emerald-50 text-sena-green flex items-center justify-center shrink-0">
             <Users className="h-6 w-6" />
@@ -1094,7 +1101,7 @@ export default function CargaAprendicesPage() {
                     )}
                     {duplicateDbCount > 0 && (
                       <div className="flex justify-between text-amber-700">
-                        <span>Existentes en Supabase (upsert):</span>
+                        <span>Ya registrados en el sistema:</span>
                         <strong className="font-bold">{duplicateDbCount}</strong>
                       </div>
                     )}
@@ -1114,12 +1121,12 @@ export default function CargaAprendicesPage() {
                     {isSubmitting ? (
                       <>
                         <RefreshCw className="h-4 w-4 animate-spin" />
-                        <span>Guardando en Supabase...</span>
+                        <span>Guardando...</span>
                       </>
                     ) : (
                       <>
                         <Upload className="h-4 w-4" />
-                        <span>Guardar {validRowsCount} Válidas en Supabase</span>
+                        <span>Guardar {validRowsCount} aprendices válidos</span>
                       </>
                     )}
                   </button>
@@ -1139,7 +1146,7 @@ export default function CargaAprendicesPage() {
                     {isCheckingDuplicates && (
                       <span className="inline-flex items-center gap-1 text-[11px] text-blue-600 font-semibold">
                         <RefreshCw size={11} className="animate-spin" />
-                        Verificando contra Supabase...
+                        Verificando...
                       </span>
                     )}
                   </div>
@@ -1277,7 +1284,7 @@ export default function CargaAprendicesPage() {
               <div className="text-xs text-amber-900 leading-relaxed">
                 <p className="font-bold">Generación instantánea de decenas de aprendices de prueba</p>
                 <p className="mt-0.5">
-                  Esta herramienta genera automáticamente registros realistas de aprendices colombianos (con nombres completos, cédula/tarjeta, correos institucionales `@misena.edu.co` y teléfonos) y los matricula de inmediato en la ficha seleccionada en Supabase.
+                  Esta herramienta genera automáticamente registros realistas de aprendices colombianos (con nombres completos, cédula/tarjeta, correos institucionales `@misena.edu.co` y teléfonos) y los matricula de inmediato en la ficha seleccionada.
                 </p>
               </div>
             </div>
@@ -1331,12 +1338,12 @@ export default function CargaAprendicesPage() {
               {isSubmitting ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin" />
-                  <span>Generando {genCount} aprendices en Supabase...</span>
+                  <span>Generando {genCount} aprendices...</span>
                 </>
               ) : (
                 <>
                   <Zap className="h-4 w-4 text-sena-yellow" />
-                  <span>Generar y Cargar {genCount} Aprendices en Supabase</span>
+                  <span>Generar y cargar {genCount} aprendices</span>
                 </>
               )}
             </button>
@@ -1476,7 +1483,7 @@ export default function CargaAprendicesPage() {
                 ) : (
                   <>
                     <UserPlus className="h-4 w-4" />
-                    <span>Guardar Aprendiz en Supabase</span>
+                    <span>Guardar aprendiz</span>
                   </>
                 )}
               </button>
@@ -1517,26 +1524,16 @@ export default function CargaAprendicesPage() {
               </select>
             </div>
 
-            {/* Botón para eliminar ficha seleccionada o todas */}
+            {/* Botón para desactivar ficha seleccionada (borrado lógico) */}
             {selectedFichaFilter !== "todas" ? (
               <button
                 type="button"
                 onClick={() => handleOpenDeleteFichaModal(selectedFichaFilter)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition-all cursor-pointer shadow-xs"
-                title="Eliminar la ficha completa y todos sus aprendices matriculados"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-all cursor-pointer shadow-xs"
+                title="Desactivar la ficha (no se elimina)"
               >
                 <Trash2 size={13} />
-                <span>Eliminar Ficha {selectedFichaFilter}</span>
-              </button>
-            ) : fichas.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => handleOpenDeleteFichaModal("todas")}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-all cursor-pointer shadow-xs"
-                title="Eliminar todas las fichas y aprendices para cargar una nueva"
-              >
-                <Trash2 size={13} />
-                <span>Vaciar Todas las Fichas</span>
+                <span>Desactivar Ficha {selectedFichaFilter}</span>
               </button>
             ) : null}
           </div>
@@ -1568,6 +1565,24 @@ export default function CargaAprendicesPage() {
           </div>
         </div>
 
+        {loadError && (
+          <div className="mx-4 mt-4 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-left sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+              <p className="text-sm font-semibold text-red-800">{loadError}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void retryLoad()}
+              disabled={isLoading}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+              Reintentar
+            </button>
+          </div>
+        )}
+
         {/* Tabla Responsive */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -1586,7 +1601,23 @@ export default function CargaAprendicesPage() {
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-400">
                     <RefreshCw className="h-6 w-6 animate-spin mx-auto text-sena-green mb-2" />
-                    <span className="text-sm font-semibold">Cargando registros desde Supabase...</span>
+                    <span className="text-sm font-semibold">Cargando registros...</span>
+                  </td>
+                </tr>
+              ) : loadError && aprendices.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                    <AlertCircle className="h-8 w-8 mx-auto text-red-400 mb-2" />
+                    <p className="text-sm font-semibold text-red-700">{loadError}</p>
+                    <button
+                      type="button"
+                      onClick={() => void retryLoad()}
+                      disabled={isLoading}
+                      className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+                      Reintentar
+                    </button>
                   </td>
                 </tr>
               ) : aprendices.length === 0 ? (
@@ -1699,7 +1730,7 @@ export default function CargaAprendicesPage() {
                           type="button"
                           onClick={() => setDeletingAprendiz(ap)}
                           className="h-8 w-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center transition-colors cursor-pointer"
-                          title="Eliminar aprendiz de Supabase"
+                          title="Desactivar aprendiz"
                         >
                           <Trash2 size={14} />
                         </button>
@@ -1884,16 +1915,16 @@ export default function CargaAprendicesPage() {
 
             <div className="text-center space-y-1.5">
               <h3 className="text-base font-black text-sena-navy">
-                ¿Eliminar aprendiz de Supabase?
+                ¿Desactivar aprendiz?
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Estás a punto de eliminar a{" "}
+                Estás a punto de desactivar a{" "}
                 <strong className="text-slate-800">{deletingAprendiz.nombreCompleto}</strong> con
                 documento{" "}
                 <span className="font-mono font-bold text-sena-navy">
                   {deletingAprendiz.documento}
                 </span>
-                . Esta acción eliminará permanentemente su historial de caracterización y respuestas.
+                . El aprendiz quedará inactivo y su historial de caracterización se conservará para auditoría.
               </p>
             </div>
 
@@ -1939,12 +1970,12 @@ export default function CargaAprendicesPage() {
                 <p>
                   <strong>Programa:</strong> {deletingFichaModal.programa}
                 </p>
-                <p className="pt-1 text-sm font-black text-red-700">
-                  ⚠️ Se eliminarán {deletingFichaModal.totalAprendices} aprendices matriculados en esta ficha.
+                <p className="pt-1 text-sm font-black text-amber-700">
+                  Tiene {deletingFichaModal.totalAprendices} aprendices matriculados. No se elimina ningún aprendiz.
                 </p>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed pt-1">
-                Esta acción es irreversible y eliminará la ficha, todos sus aprendices inscritos y sus respectivos formularios en Supabase.
+                Esta acción desactiva la ficha (borrado lógico). No se elimina. El historial de auditoría y las caracterizaciones se conservan.
               </p>
             </div>
 
@@ -1962,7 +1993,7 @@ export default function CargaAprendicesPage() {
                 disabled={isDeletingFicha}
                 className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-md cursor-pointer disabled:opacity-60"
               >
-                {isDeletingFicha ? "Eliminando Ficha..." : `Eliminar Ficha y ${deletingFichaModal.totalAprendices} Aprendices`}
+                {isDeletingFicha ? "Eliminando Ficha..." : `Eliminar Ficha y Desactivar ${deletingFichaModal.totalAprendices} Aprendices`}
               </button>
             </div>
           </div>

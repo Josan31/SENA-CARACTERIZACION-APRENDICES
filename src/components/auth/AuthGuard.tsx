@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   getUser,
   getToken,
@@ -14,57 +15,83 @@ interface AuthGuardProps {
   requiredRole?: "admin" | "aprendiz" | string;
 }
 
-/**
- * Componente Guard que protege las rutas del sistema en el cliente.
- * Bloquea el acceso sin sesión o con un rol no autorizado.
- */
 export default function AuthGuard({ children, requiredRole }: AuthGuardProps) {
+  const router = useRouter();
   const [isAuthorized, setIsAuthorized] = useState(false);
 
   useEffect(() => {
-    const token = getToken();
-    const user = getUser();
+    function checkAuth() {
+      setIsAuthorized(false);
 
-    // 1. Sin sesión activa -> Redirigir al login
-    if (!token || !user) {
-      window.location.href = "/login";
-      return;
+      const token = getToken();
+      const user = getUser();
+
+      if (!token || !user) {
+        router.replace("/login");
+        return;
+      }
+
+      if (
+        user.debeRestablecerPassword &&
+        window.location.pathname !== "/cambiar-password"
+      ) {
+        router.replace("/cambiar-password");
+        return;
+      }
+
+      if (requiredRole === "admin") {
+        if (!canAccessAdmin(user)) {
+          if (canAccessAprendiz(user)) {
+            router.replace("/aprendiz");
+          } else {
+            router.replace("/login");
+          }
+          return;
+        }
+      } else if (requiredRole === "aprendiz") {
+        if (!canAccessAprendiz(user)) {
+          if (canAccessAdmin(user)) {
+            router.replace("/admin");
+          } else {
+            router.replace("/login");
+          }
+          return;
+        }
+      } else if (requiredRole && user.rol !== requiredRole) {
+        const target = getDefaultRouteForUser(user);
+        if (window.location.pathname.startsWith(target)) {
+          setIsAuthorized(true);
+          return;
+        }
+        router.replace(target);
+        return;
+      }
+
+      setIsAuthorized(true);
     }
 
-    // 2. Control de acceso basado en roles institucionales (RBAC)
-    if (requiredRole === "admin") {
-      // Permite acceso a personal administrativo: admin, lider_bienestar, coordinacion, etc.
-      if (!canAccessAdmin(user)) {
-        if (canAccessAprendiz(user)) {
-          window.location.href = "/aprendiz";
-        } else {
-          window.location.href = "/login";
-        }
-        return;
-      }
-    } else if (requiredRole === "aprendiz") {
-      // Exclusivo para aprendices
-      if (!canAccessAprendiz(user)) {
-        if (canAccessAdmin(user)) {
-          window.location.href = "/admin";
-        } else {
-          window.location.href = "/login";
-        }
-        return;
-      }
-    } else if (requiredRole && user.rol !== requiredRole) {
-      const target = getDefaultRouteForUser(user);
-      if (window.location.pathname.startsWith(target)) {
-        setIsAuthorized(true);
-        return;
-      }
-      window.location.href = target;
-      return;
+    checkAuth();
+
+    function onPageShow() {
+      checkAuth();
     }
 
-    // 3. Autorizado
-    setIsAuthorized(true);
-  }, [requiredRole]);
+    function onStorage() {
+      checkAuth();
+    }
+
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("popstate", onPageShow);
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("sena-session-changed", onStorage);
+
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("popstate", onPageShow);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("sena-session-changed", onStorage);
+    };
+  }, [requiredRole, router]);
 
   if (!isAuthorized) {
     return (

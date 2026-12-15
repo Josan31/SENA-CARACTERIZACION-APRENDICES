@@ -1,5 +1,6 @@
 "use client";
 
+import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,13 +11,12 @@ import {
   ClipboardList,
   GraduationCap,
   UserRound,
-  FileText,
 } from "lucide-react";
 
 /* ─────────────────────────────────────────────────────────
    1. DATA
    Información de ejemplo utilizada para mostrar los aprendices.
-   Estos datos posteriormente pueden conectarse con la base de datos.
+   Estos datos se pueden guardar en el sistema.
 ───────────────────────────────────────────────────────── */
 
 const STUDENTS = [
@@ -168,6 +168,8 @@ function InformationBanner() {
 ───────────────────────────────────────────────────────── */
 
 export default function ResultadosPage() {
+  if (process.env.NODE_ENV === "production") notFound();
+
   return (
     <main className="min-h-full flex-1 bg-[#EAF5F6] p-4 sm:p-6 lg:p-8">
       <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
@@ -271,6 +273,15 @@ export default function ResultadosPage() {
             ))}
           </div>
         </section>
+
+        {/* 4.6. PIE DE PÁGINA */}
+        <footer className="flex items-center justify-center gap-2 py-2 text-center">
+          <FileText size={14} className="text-sena-green" />
+
+          <p className="text-[11px] font-medium text-gray-400">
+            Sistema de Caracterización de Aprendices · SENA
+          </p>
+        </footer>
       </div>
     </main>
   );

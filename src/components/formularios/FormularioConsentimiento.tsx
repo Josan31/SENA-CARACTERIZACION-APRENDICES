@@ -2,8 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { ImagenSegura } from "@/components/ui/ImagenSegura";
 import {
   ArrowLeft,
   ArrowRight,
@@ -170,8 +170,9 @@ export default function FormularioConsentimiento({
           {/* Columna Derecha: Ilustración y Tarjeta de Compromiso */}
           <div className="lg:col-span-5 flex flex-col justify-between gap-4">
             <div className="relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden bg-gradient-to-b from-[#eaf8f3] to-white flex items-center justify-center p-2 border border-slate-100">
-              <Image
+              <ImagenSegura
                 src="/admin-images/consent-illustration.jpg"
+                fallbackSrc="/admin-images/card-bienvenida-ilustracion.png"
                 alt="Ilustración Consentimiento SENA"
                 fill
                 className="object-contain p-1"

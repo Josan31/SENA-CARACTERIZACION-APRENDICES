@@ -6,11 +6,19 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
+import { PRISMA_TRANSACTION_OPTIONS } from '../../database/prisma.constants.js';
+import { GENERIC_ERROR_MESSAGE } from '../../common/constants/error.constant.js';
 import { CatalogoResolverService } from './services/catalogo-resolver.service.js';
 import { CreateCaracterizacionDto } from './dto/create-caracterizacion.dto.js';
 import { CaracterizacionResponseDto } from './dto/caracterizacion-response.dto.js';
+import { ActualizarCaracterizacionPropiaDto } from './dto/actualizar-caracterizacion-propia.dto.js';
 import { ROLES } from '../../common/constants/roles.constant.js';
 import { JwtPayload } from '../../common/strategies/jwt.strategy.js';
+import {
+  ACCIONES_AUDITORIA,
+  ENTIDADES_AUDITORIA,
+} from '../auditoria/auditoria.constants.js';
+import { AuditoriaService } from '../auditoria/auditoria.service.js';
 
 @Injectable()
 export class CaracterizacionesService {
@@ -19,6 +27,7 @@ export class CaracterizacionesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalogoResolver: CatalogoResolverService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   /**
@@ -219,6 +228,9 @@ export class CaracterizacionesService {
       return await this.prisma.$transaction(async (tx) => {
         // 1. Upsert Aprendiz (Datos Básicos)
         const fechaNac = new Date(basica.fechaNac);
+        const aprendizAnterior = await tx.aprendiz.findUnique({
+          where: { numeroDocumento: dto.numero_documento },
+        });
         const aprendiz = await tx.aprendiz.upsert({
           where: { numeroDocumento: dto.numero_documento },
           update: {
@@ -255,6 +267,16 @@ export class CaracterizacionesService {
           },
         });
 
+        await this.auditoria.registrar(tx, {
+          entidad: ENTIDADES_AUDITORIA.APRENDIZ,
+          entidadId: aprendiz.id,
+          accion: aprendizAnterior
+            ? ACCIONES_AUDITORIA.ACTUALIZAR
+            : ACCIONES_AUDITORIA.CREAR,
+          datosAnteriores: aprendizAnterior,
+          datosNuevos: aprendiz,
+        });
+
         // 2. Cálculo de versión: MAX(version) + 1 por aprendiz
         const versionAgg = await tx.caracterizacion.aggregate({
           where: { aprendizId: aprendiz.id },
@@ -268,10 +290,12 @@ export class CaracterizacionesService {
         let radicado: string;
         try {
           const seq = await tx.$queryRaw<{ nextval: bigint }[]>`SELECT nextval('radicado_seq') AS nextval`;
+          if (!seq[0]) throw new Error('No se obtuvo siguiente valor');
           radicado = `RAD-SENA-${anio}-${String(Number(seq[0].nextval)).padStart(6, '0')}`;
         } catch {
-          const count = await tx.caracterizacion.count();
-          radicado = `RAD-SENA-${anio}-${String(count + 1).padStart(6, '0')}`;
+          throw new InternalServerErrorException(
+            'No se pudo generar un radicado real único. Intenta nuevamente.',
+          );
         }
 
         // 4. Creación de Caracterización Cabecera (estado completa)
@@ -284,9 +308,14 @@ export class CaracterizacionesService {
             radicado,
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.CARACTERIZACION,
+          caracterizacion,
+        );
 
         // 5. Localización Geográfica (1:1)
-        await tx.localizacion.create({
+        const localizacion = await tx.localizacion.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -295,9 +324,14 @@ export class CaracterizacionesService {
             estratoId,
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.LOCALIZACION,
+          localizacion,
+        );
 
         // 6. Salud (1:1)
-        await tx.salud.create({
+        const saludCreada = await tx.salud.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -315,9 +349,14 @@ export class CaracterizacionesService {
             requiereMedicamento: toBool(salud.tomaMedicamentos),
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.SALUD,
+          saludCreada,
+        );
 
         // 7. Salud Sexual y Reproductiva (1:1)
-        await tx.saludSexualReproductiva.create({
+        const saludSexualCreada = await tx.saludSexualReproductiva.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -333,9 +372,14 @@ export class CaracterizacionesService {
             metodoAnticonceptivoId,
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.SALUD_SEXUAL_REPRODUCTIVA,
+          saludSexualCreada,
+        );
 
         // 8. Situación Económica (1:1)
-        await tx.situacionEconomica.create({
+        const situacionEconomicaCreada = await tx.situacionEconomica.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -348,9 +392,14 @@ export class CaracterizacionesService {
             grupoEtnicoId,
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.SITUACION_ECONOMICA,
+          situacionEconomicaCreada,
+        );
 
         // 9. Perfil Ocupacional (1:1)
-        await tx.perfilOcupacional.create({
+        const perfilOcupacionalCreado = await tx.perfilOcupacional.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -360,9 +409,14 @@ export class CaracterizacionesService {
             trabajaActualmente: toBool(socioeconomica.trabajaActualmente),
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.PERFIL_OCUPACIONAL,
+          perfilOcupacionalCreado,
+        );
 
         // 10. Covid-19 (1:1)
-        await tx.covid19.create({
+        const covidCreado = await tx.covid19.create({
           data: {
             aprendizId: aprendiz.id,
             caracterizacionId: caracterizacion.id,
@@ -372,10 +426,15 @@ export class CaracterizacionesService {
             esquemaCompleto: toBool(formativo.esquemaCompleto),
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.COVID19,
+          covidCreado,
+        );
 
         // 11. Apoyo del Estado (Multivalor)
         if (apoyoEstadoId) {
-          await tx.apoyoEstado.create({
+          const apoyoCreado = await tx.apoyoEstado.create({
             data: {
               aprendizId: aprendiz.id,
               caracterizacionId: caracterizacion.id,
@@ -385,16 +444,26 @@ export class CaracterizacionesService {
                 : null,
             },
           });
+          await this.auditarCreacion(
+            tx,
+            ENTIDADES_AUDITORIA.APOYO_ESTADO,
+            apoyoCreado,
+          );
         }
 
         // 12. Aceptación de Política (Habeas Data)
-        await tx.aceptacionPolitica.create({
+        const aceptacionCreada = await tx.aceptacionPolitica.create({
           data: {
             aprendizId: aprendiz.id,
             aceptado: true,
             textoVersion: 'v2026-01',
           },
         });
+        await this.auditarCreacion(
+          tx,
+          ENTIDADES_AUDITORIA.ACEPTACION_POLITICA,
+          aceptacionCreada,
+        );
 
         return {
           aprendiz_id: aprendiz.id,
@@ -404,13 +473,13 @@ export class CaracterizacionesService {
           radicado: caracterizacion.radicado,
           fecha: fechaCaract.toISOString().split('T')[0],
         };
-      });
-    } catch (error: any) {
-      this.logger.error(`Error en transacción de caracterización: ${error.message}`, error.stack);
+      }, PRISMA_TRANSACTION_OPTIONS);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      const stack = error instanceof Error ? error.stack : undefined;
+      this.logger.error(`Error en transacción de caracterización: ${message}`, stack);
       if (error instanceof ForbiddenException) throw error;
-      throw new InternalServerErrorException(
-        `Error al guardar la caracterización en base de datos: ${error.message}`,
-      );
+      throw new InternalServerErrorException(GENERIC_ERROR_MESSAGE);
     }
   }
 
@@ -420,6 +489,7 @@ export class CaracterizacionesService {
   async obtenerMiCaracterizacion(user: JwtPayload) {
     const aprendiz = await this.prisma.aprendiz.findFirst({
       where: {
+        deletedAt: null,
         OR: [
           { id: user.sub },
           { numeroDocumento: user.numeroDocumento || '' },
@@ -498,8 +568,8 @@ export class CaracterizacionesService {
    * Obtiene el detalle completo de una caracterización por su ID único (para funcionarios/admin).
    */
   async obtenerPorId(id: string) {
-    const caracterizacion = await this.prisma.caracterizacion.findUnique({
-      where: { id },
+    const caracterizacion = await this.prisma.caracterizacion.findFirst({
+      where: { id, aprendiz: { deletedAt: null } },
       include: {
         aprendiz: {
           include: {
@@ -546,9 +616,122 @@ export class CaracterizacionesService {
     });
 
     if (!caracterizacion) {
-      throw new NotFoundException(`Caracterización con ID '${id}' no encontrada`);
+      throw new NotFoundException('Caracterización no encontrada');
     }
 
     return caracterizacion;
+  }
+
+  /**
+   * Actualizacion parcial de la caracterizacion PROPIA del aprendiz autenticado.
+   * id siempre de la sesion. Si no cambia nada, no registra evento.
+   */
+  async actualizarMiCaracterizacion(
+    dto: ActualizarCaracterizacionPropiaDto,
+    user: JwtPayload,
+  ) {
+    const aprendiz = await this.prisma.aprendiz.findFirst({
+      where: {
+        deletedAt: null,
+        OR: [
+          { id: user.sub },
+          { numeroDocumento: user.numeroDocumento || '' },
+          { usuario: user.numeroDocumento || '' },
+        ],
+      },
+    });
+    if (!aprendiz) throw new ForbiddenException('No puedes editar el perfil de otra persona.');
+
+    const caracterizacion = await this.prisma.caracterizacion.findFirst({
+      where: { aprendizId: aprendiz.id },
+      orderBy: { version: 'desc' },
+    });
+    if (!caracterizacion) {
+      throw new NotFoundException('No tienes una caracterización registrada para actualizar.');
+    }
+
+    const esIgual = (a: unknown, b: unknown) => {
+      if (a === b) return true;
+      if (a == null) return b == null || b === '';
+      if (b == null) return a == null || a === '';
+      if (a instanceof Date || b instanceof Date) {
+        return (a instanceof Date ? a : new Date(String(a))).getTime() === (b instanceof Date ? b : new Date(String(b))).getTime();
+      }
+      return String(a).trim() === String(b).trim();
+    };
+
+    return this.prisma.$transaction(async (tx) => {
+      const registros: Array<{ entidad: string; id: string; anterior: unknown; nuevo: unknown; campos: string[] }> = [];
+
+      const datosCar: Record<string, Date> = {};
+      if (dto.fecha !== undefined) {
+        const f = new Date(dto.fecha);
+        if (!isNaN(f.getTime()) && !esIgual(caracterizacion.fecha, f)) datosCar.fecha = f;
+      }
+      if (Object.keys(datosCar).length > 0) {
+        const anterior = { ...caracterizacion };
+        const nuevo = await tx.caracterizacion.update({ where: { id: caracterizacion.id }, data: datosCar });
+        registros.push({ entidad: ENTIDADES_AUDITORIA.CARACTERIZACION, id: caracterizacion.id, anterior, nuevo, campos: Object.keys(datosCar) });
+      }
+
+      const datosAprendiz: Record<string, string | null> = {};
+      if (dto.contactoEmergenciaNombre !== undefined) {
+        const v = dto.contactoEmergenciaNombre.trim() || null;
+        if (!esIgual(aprendiz.contactoEmergenciaNombre, v)) datosAprendiz.contactoEmergenciaNombre = v;
+      }
+      if (dto.contactoEmergenciaTelefono !== undefined) {
+        const v = dto.contactoEmergenciaTelefono.trim() || null;
+        if (!esIgual(aprendiz.contactoEmergenciaTelefono, v)) datosAprendiz.contactoEmergenciaTelefono = v;
+      }
+      if (dto.contactoEmergenciaParentescoId !== undefined) {
+        const v = dto.contactoEmergenciaParentescoId.trim() || null;
+        if (!esIgual(aprendiz.contactoEmergenciaParentescoId, v)) datosAprendiz.contactoEmergenciaParentescoId = v;
+      }
+      if (Object.keys(datosAprendiz).length > 0) {
+        const anterior = { ...aprendiz };
+        const nuevo = await tx.aprendiz.update({ where: { id: aprendiz.id }, data: datosAprendiz });
+        registros.push({ entidad: ENTIDADES_AUDITORIA.APRENDIZ, id: aprendiz.id, anterior, nuevo, campos: Object.keys(datosAprendiz) });
+      }
+
+      const datosLoc: Record<string, string> = {};
+      const loc = await tx.localizacion.findFirst({ where: { caracterizacionId: caracterizacion.id } });
+      if (loc) {
+        if (dto.direccion !== undefined && dto.direccion.trim() && !esIgual(loc.direccion, dto.direccion.trim())) datosLoc.direccion = dto.direccion.trim();
+        if (dto.ciudadId !== undefined && !esIgual(loc.ciudadId, dto.ciudadId)) datosLoc.ciudadId = dto.ciudadId;
+        if (dto.estratoId !== undefined && !esIgual(loc.estratoId, dto.estratoId)) datosLoc.estratoId = dto.estratoId;
+        if (Object.keys(datosLoc).length > 0) {
+          const anterior = { ...loc };
+          const nuevo = await tx.localizacion.update({ where: { id: loc.id }, data: datosLoc });
+          registros.push({ entidad: ENTIDADES_AUDITORIA.LOCALIZACION, id: loc.id, anterior, nuevo, campos: Object.keys(datosLoc) });
+        }
+      }
+
+      for (const r of registros) {
+        await this.auditoria.registrar(tx, {
+          entidad: r.entidad,
+          entidadId: r.id,
+          accion: ACCIONES_AUDITORIA.ACTUALIZAR,
+          datosAnteriores: r.anterior,
+          datosNuevos: r.nuevo,
+          camposModificados: r.campos,
+          motivo: `${aprendiz.nombreCompleto} actualizó su caracterización`,
+        });
+      }
+
+      return { caracterizacionId: caracterizacion.id, cambios: registros.length };
+    }, PRISMA_TRANSACTION_OPTIONS);
+  }
+
+  private async auditarCreacion(
+    tx: any,
+    entidad: string,
+    registro: { id: string },
+  ): Promise<void> {
+    await this.auditoria.registrar(tx, {
+      entidad,
+      entidadId: registro.id,
+      accion: ACCIONES_AUDITORIA.CREAR,
+      datosNuevos: registro,
+    });
   }
 }

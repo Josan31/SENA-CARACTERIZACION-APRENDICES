@@ -3,8 +3,6 @@
 // Íconos de lucide para acciones y campos del modal de perfil
 import {
   ChevronDown,
-  GraduationCap,
-  LogOut,
   Mail,
   MapPin,
   Phone,
@@ -41,18 +39,10 @@ import { Separator } from "@/components/ui/separator";
 import { useState } from "react";
 // useCurrentUser lee la sesión activa. getInitials extrae las iniciales del nombre.
 import { useCurrentUser, getInitials } from "@/hooks/useCurrentUser";
-import { clearSession } from "@/lib/auth";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 import { CalendarDays } from "lucide-react";
 
-// Convierte el rol interno a su etiqueta legible en español
-function formatRole(rol: string): string {
-  const map: Record<string, string> = {
-    admin: "Administrador",
-    lider_bienestar: "Líder de Bienestar",
-    aprendiz: "Aprendiz",
-  };
-  return map[rol] ?? rol;
-}
+import { rolLabel } from "@/lib/roles";
 
 // Fila de dato individual usada dentro del modal de perfil
 function ProfileRow({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) {
@@ -79,9 +69,11 @@ function InitialsAvatar({ initials, size = "lg" }: { initials: string; size?: "s
   );
 }
 
+const NO_REGISTRADO = "No registrado";
+
 // Contenido completo del modal de perfil del administrador
-function ProfileModal({ nombre, correo, rol, centro, initials }: {
-  nombre: string; correo: string; rol: string; centro: string; initials: string;
+function ProfileModal({ nombre, correo, rol, centro, regional, telefono, initials }: {
+  nombre: string; correo: string; rol: string; centro: string; regional: string; telefono: string; initials: string;
 }) {
   return (
     <div className="space-y-6 pt-2">
@@ -104,12 +96,11 @@ function ProfileModal({ nombre, correo, rol, centro, initials }: {
       <Separator className="bg-gray-100" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <ProfileRow icon={Mail} label="Correo" value={correo} />
-        <ProfileRow icon={Phone} label="Teléfono" value="+57 (602) 824 7654" />
-        <ProfileRow icon={MapPin} label="Sede" value="Popayán, Cauca - Colombia" />
-        <ProfileRow icon={GraduationCap} label="Dependencia" value="Bienestar al Aprendiz" />
-        <ProfileRow icon={UserCircle} label="Cargo" value="Coordinador de Bienestar" />
-        <ProfileRow icon={Settings} label="Centro" value={centro || "Centro de Teleinformática y Producción Industrial"} />
+        <ProfileRow icon={Mail} label="Correo" value={correo || NO_REGISTRADO} />
+        <ProfileRow icon={Phone} label="Teléfono" value={telefono || NO_REGISTRADO} />
+        <ProfileRow icon={MapPin} label="Regional" value={regional || NO_REGISTRADO} />
+        <ProfileRow icon={Settings} label="Centro" value={centro || NO_REGISTRADO} />
+        <ProfileRow icon={UserCircle} label="Cargo" value={rol || NO_REGISTRADO} />
       </div>
 
       <Separator className="bg-gray-100" />
@@ -117,9 +108,9 @@ function ProfileModal({ nombre, correo, rol, centro, initials }: {
       {/* Estadísticas rápidas del panel */}
       <div className="grid grid-cols-3 divide-x divide-gray-100 rounded-xl bg-gray-50 px-2 py-3 text-center">
         {[
-          { label: "Aprendices", value: "250" },
-          { label: "Módulos", value: "10" },
-          { label: "Cobertura", value: "88%" },
+          { label: "Aprendices", value: "Sin datos" },
+          { label: "Módulos", value: "Sin datos" },
+          { label: "Cobertura", value: "Sin datos" },
         ].map(({ label, value }) => (
           <div key={label} className="px-3">
             <p className="text-base font-extrabold text-sena-navy">{value}</p>
@@ -148,41 +139,43 @@ export default function DashboardHeader() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   const user = useCurrentUser();
-  const nombre   = user?.nombre  ?? "Usuario SENA";
-  const correo   = user?.correo  ?? "—";
-  const centro   = user?.centro  ?? "";
-  const rol      = user ? formatRole(user.rol) : "Administrador";
-  const initials = getInitials(nombre);
+  const nombre   = user?.nombre?.trim() || NO_REGISTRADO;
+  const correo   = user?.correo  || NO_REGISTRADO;
+  const centro   = user?.centro  || "";
+  const regional = user?.regional || "";
+  const telefono = user?.telefono || "";
+  const rol      = rolLabel(user?.rol);
+  const initials = getInitials(nombre === NO_REGISTRADO ? "A" : nombre);
 
   return (
     <>
       {/* Barra superior fija con buscador, fecha y menú de usuario */}
-      <header className="sticky top-0 z-20 w-full border-b border-gray-100 bg-white/95 px-8 backdrop-blur-md shadow-sm font-primary">
-        <div className="flex h-[72px] items-center justify-between gap-6">
+      <header className="sticky top-0 z-20 w-full border-b border-gray-100 bg-white/95 px-4 sm:px-6 lg:px-8 backdrop-blur-md shadow-sm font-primary">
+        <div className="flex h-16 sm:h-[72px] items-center justify-between gap-3 sm:gap-6">
 
           {/* Buscador global */}
-          <div className="flex items-center flex-1 max-w-md">
-            <div className="flex flex-1 items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-2.5 shadow-sm focus-within:border-sena-green focus-within:ring-2 focus-within:ring-sena-green/20 focus-within:bg-white transition-all">
+          <div className="flex items-center flex-1 min-w-0 max-w-md">
+            <div className="flex flex-1 min-w-0 items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50 px-3 sm:px-4 py-2 sm:py-2.5 shadow-sm focus-within:border-sena-green focus-within:ring-2 focus-within:ring-sena-green/20 focus-within:bg-white transition-all">
               <Search size={16} className="shrink-0 text-gray-400" />
               <input
                 type="search"
                 placeholder="Buscar por módulo, formulario o aprendiz..."
-                className="flex-1 bg-transparent text-sm font-medium text-sena-navy placeholder:text-gray-400 outline-none"
+                className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-medium text-sena-navy placeholder:text-gray-400 outline-none"
                 aria-label="Buscador global"
               />
             </div>
           </div>
 
           {/* Tag de fecha + separador + menú de usuario */}
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <FormattedDate />
-            <div className="h-8 w-px bg-gray-200" />
+            <div className="hidden md:block h-8 w-px bg-gray-200" />
 
             {/* Dropdown con opciones de perfil y cierre de sesión */}
             <DropdownMenu>
               <DropdownMenuTrigger
                 id="btn-user-menu"
-                className="flex items-center gap-3 cursor-pointer group rounded-xl border border-gray-200 bg-white pl-2 pr-4 py-1.5 shadow-xs transition-all hover:border-sena-green hover:bg-sena-light outline-none focus-visible:ring-2 focus-visible:ring-sena-green/40"
+                className="flex items-center gap-2 sm:gap-3 cursor-pointer group rounded-xl border border-gray-200 bg-white p-1.5 sm:pl-2 sm:pr-4 shadow-xs transition-all hover:border-sena-green hover:bg-sena-light outline-none focus-visible:ring-2 focus-visible:ring-sena-green/40"
                 aria-label="Menú de usuario"
               >
                 <InitialsAvatar initials={initials} size="sm" />
@@ -218,11 +211,10 @@ export default function DashboardHeader() {
 
                 <DropdownMenuItem
                   id="menu-cerrar-sesion"
-                  onClick={() => { if (typeof window !== "undefined") { clearSession(); window.location.href = "/login"; } }}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 cursor-pointer transition-colors"
+                  className="rounded-xl p-0"
+                  onSelect={(event) => event.preventDefault()}
                 >
-                  <LogOut size={16} />
-                  <span>Cerrar Sesión</span>
+                  <LogoutButton className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 transition-colors hover:bg-red-50" />
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -232,7 +224,7 @@ export default function DashboardHeader() {
 
       {/* Modal flotante con el perfil completo del administrador */}
       <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
-        <DialogContent id="dialog-perfil-usuario" className="max-w-lg rounded-3xl border-0 shadow-2xl p-8 font-primary">
+        <DialogContent id="dialog-perfil-usuario" className="max-w-lg rounded-3xl border-0 shadow-2xl p-5 sm:p-8 font-primary">
           <DialogHeader>
             <div className="flex items-center gap-2 mb-1">
               <div className="h-5 w-1 rounded-full bg-sena-green" />
@@ -242,7 +234,7 @@ export default function DashboardHeader() {
               Información personal y de formación registrada en CARACTERIZA.
             </DialogDescription>
           </DialogHeader>
-          <ProfileModal nombre={nombre} correo={correo} rol={rol} centro={centro} initials={initials} />
+          <ProfileModal nombre={nombre} correo={correo} rol={rol} centro={centro} regional={regional} telefono={telefono} initials={initials} />
         </DialogContent>
       </Dialog>
     </>
