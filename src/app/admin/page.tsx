@@ -96,30 +96,33 @@ export default function AdminHomePage() {
       .join(" · ") || "No registrado";
 
   return (
-    <div className="flex-1 space-y-8 p-8">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+    <div className="flex-1 space-y-6 p-4 sm:p-6 lg:p-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        {/* Nombre, rol y regional */}
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-start gap-4">
-            <div className="min-w-0">
-              <h1 className="truncate text-2xl md:text-3xl font-black text-sena-navy tracking-tight">
-                Bienvenido(a), {nombre}
-              </h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="text-xl font-black text-sena-navy tracking-tight sm:text-2xl md:text-3xl">
+              Bienvenido(a), {nombre}
+            </h1>
+            {/* Cerrar sesión — solo en móvil, aquí junto al título */}
+            <div className="shrink-0 sm:hidden">
+              <LogoutButton className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50" />
             </div>
-            <LogoutButton className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50" />
           </div>
-          <div className="mt-2.5 space-y-1 text-sm font-medium text-gray-500">
+          <div className="mt-2 space-y-1 text-sm font-medium text-gray-500">
             <p className="flex items-center gap-2">
               <span className="font-semibold text-sena-green">Rol:</span>
               <span className="truncate">{rol}</span>
             </p>
             <p className="flex items-center gap-2">
-              <span className="font-semibold text-sena-green">Regional / Centro:</span>
+              <span className="shrink-0 font-semibold text-sena-green">Regional / Centro:</span>
               <span className="truncate">{regionalCentro}</span>
             </p>
           </div>
         </div>
 
-        <div className="flex flex-col items-start sm:items-end gap-3">
+        {/* Bloque derecho: SENA + cerrar sesión — solo desktop */}
+        <div className="hidden sm:flex shrink-0 flex-col items-end gap-3">
           <div className="flex items-center gap-2 select-none">
             <div className="text-right leading-none">
               <p className="text-xl font-black text-sena-green tracking-tight">SENA</p>
@@ -128,6 +131,7 @@ export default function AdminHomePage() {
               </p>
             </div>
           </div>
+          <LogoutButton className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50" />
         </div>
       </div>
 

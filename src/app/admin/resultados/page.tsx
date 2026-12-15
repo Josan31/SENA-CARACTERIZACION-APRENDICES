@@ -61,7 +61,7 @@ export default function ResultadosPage() {
   });
 
   // Cargar aprendices y fichas desde Supabase
-  const cargarDatos = async () => {
+  const cargarDatos = async (fichaParam = selectedFicha, queryParam = query) => {
     setLoading(true);
     try {
       // 1. Obtener fichas activas reales desde NestJS
@@ -94,9 +94,9 @@ export default function ResultadosPage() {
         // mantener lista; no inventar estadísticas
       }
 
-      // 2. Obtener aprendices
-      const fichaQuery = selectedFicha !== "todas" ? `&ficha=${encodeURIComponent(selectedFicha)}` : "";
-      const searchQuery = query.trim() ? `&search=${encodeURIComponent(query.trim())}` : "";
+      // 2. Obtener aprendices con ficha y búsqueda como parámetros del servidor
+      const fichaQuery = fichaParam !== "todas" ? `&ficha=${encodeURIComponent(fichaParam)}` : "";
+      const searchQuery = queryParam.trim() ? `&search=${encodeURIComponent(queryParam.trim())}` : "";
       const resAp = await fetch(`/api/admin/aprendices?limit=100${fichaQuery}${searchQuery}`);
       if (resAp.ok) {
         const jsonAp = await resAp.json();
@@ -111,9 +111,18 @@ export default function ResultadosPage() {
     }
   };
 
+  // Re-carga cuando cambia la ficha seleccionada
   useEffect(() => {
-    cargarDatos();
+    cargarDatos(selectedFicha, query);
   }, [selectedFicha]);
+
+  // Re-carga con debounce cuando cambia el texto de búsqueda
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      cargarDatos(selectedFicha, query);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   // Filtrado reactivo en memoria para búsqueda instantánea
   const filteredAprendices = useMemo(() => {

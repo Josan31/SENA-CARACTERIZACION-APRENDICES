@@ -104,7 +104,7 @@ interface AprendizDetalle {
 export default function DetalleResultadosAprendizPage() {
   const params = useParams();
   const router = useRouter();
-  const apprenticeId = (params?.id as string) || "1234567890";
+  const apprenticeId = params?.id as string | undefined;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -127,8 +127,13 @@ export default function DetalleResultadosAprendizPage() {
     text: string;
   } | null>(null);
 
-  // Cargar datos del aprendiz desde el backend
   useEffect(() => {
+    if (!apprenticeId) {
+      setError("No se especificó un aprendiz.");
+      setLoading(false);
+      return;
+    }
+
     async function fetchAprendiz() {
       setLoading(true);
       setError(null);
@@ -140,7 +145,7 @@ export default function DetalleResultadosAprendizPage() {
         } else {
           setError("No fue posible encontrar al aprendiz.");
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         setError(safeErrorMessage(err, "No se pudo cargar la información."));
       } finally {
         setLoading(false);
@@ -203,10 +208,12 @@ export default function DetalleResultadosAprendizPage() {
               sustentoPrincipal: aprendiz.modulos.socioeconomica.sustentoPrincipal,
             },
             formativo: {
-              vacunado: "Sí",
-              dosis: "3",
-              esquemaCompleto: "Sí",
-              manejoHerramientasDigitales: "Intermedio",
+              vacunado: aprendiz.modulos.vacunacion?.esquemaCompleto ?? "No registrado",
+              dosis: aprendiz.modulos.vacunacion?.covidDosis != null
+                ? String(aprendiz.modulos.vacunacion.covidDosis)
+                : "No registrado",
+              esquemaCompleto: aprendiz.modulos.vacunacion?.esquemaCompleto ?? "No registrado",
+              manejoHerramientasDigitales: "No registrado",
             },
           },
         });
@@ -229,7 +236,7 @@ export default function DetalleResultadosAprendizPage() {
           text: `Generando paquete en formato ${documentType.toUpperCase()} para el aprendiz ${aprendiz.nombreCompleto}...`,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setDownloadMsg({
         type: "error",
         text: safeErrorMessage(err, "No se pudo procesar el reporte."),
@@ -533,7 +540,7 @@ export default function DetalleResultadosAprendizPage() {
         </div>
 
         {/* 3 Tarjetas de Opción de Documento */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Opción 1: Reporte Ejecutivo PDF */}
           <button
             type="button"

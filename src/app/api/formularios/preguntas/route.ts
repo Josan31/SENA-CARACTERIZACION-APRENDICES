@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
 
     // Opcional: Reenviar al backend NestJS si está encendido
     try {
-      const nestUrl = process.env.BACKEND_API_URL || "http://localhost:4000/api/v1";
+      const nestUrl = process.env.API_URL_INTERNAL || "http://localhost:4000/api/v1";
       fetch(`${nestUrl}/catalogos/preguntas`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

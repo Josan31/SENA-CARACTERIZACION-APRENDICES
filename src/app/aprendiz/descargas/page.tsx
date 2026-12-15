@@ -284,7 +284,7 @@ Ficha: ${valor(datosAprendiz.ficha)} - ${valor(datosAprendiz.programa)}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
               {reportOptions.map((option) => {
                 const Icon = option.icon;
                 const selected = reportType === option.id;

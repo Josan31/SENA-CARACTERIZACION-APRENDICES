@@ -54,6 +54,7 @@ export default function FormQuestionsManager({
   const [tabActiva, setTabActiva] = useState<"editor" | "preview">("editor");
   const [notificacion, setNotificacion] = useState<string | null>(null);
   const [guardandoBackend, setGuardandoBackend] = useState(false);
+  const [preguntaAEliminar, setPreguntaAEliminar] = useState<PreguntaFormulario | null>(null);
 
   // Estado del modal de agregar/editar pregunta y sus campos de formulario
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -175,11 +176,15 @@ export default function FormQuestionsManager({
 
   // Quitar / Eliminar pregunta
   const handleEliminarPregunta = async (p: PreguntaFormulario) => {
-    if (confirm(`¿Estás seguro de eliminar la pregunta "${p.label}"?`)) {
-      await deletePreguntaModulo(moduloId, p.id);
-      mostrarAviso(`Pregunta "${p.label}" eliminada del formulario.`);
-      cargarPreguntas();
-    }
+    setPreguntaAEliminar(p);
+  };
+
+  const confirmarEliminar = async () => {
+    if (!preguntaAEliminar) return;
+    await deletePreguntaModulo(moduloId, preguntaAEliminar.id);
+    mostrarAviso(`Pregunta "${preguntaAEliminar.label}" eliminada del formulario.`);
+    setPreguntaAEliminar(null);
+    cargarPreguntas();
   };
 
   // Alternar activo / inactivo
@@ -517,6 +522,41 @@ export default function FormQuestionsManager({
             esVistaPrevia={true}
             linkVolver=""
           />
+        </div>
+      )}
+
+      {/* ── MODAL: CONFIRMAR ELIMINACIÓN DE PREGUNTA ── */}
+      {preguntaAEliminar && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-500">
+                <Trash2 size={20} />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold text-[#00304d]">¿Eliminar esta pregunta?</h3>
+                <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+                  Se eliminará permanentemente <strong>"{preguntaAEliminar.label}"</strong>. Esta acción no se puede deshacer.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPreguntaAEliminar(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarEliminar}
+                className="rounded-xl bg-red-500 hover:bg-red-600 px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+              >
+                Sí, eliminar
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -866,7 +866,7 @@ export default function CargaAprendicesPage() {
   );
 
   return (
-    <div className="flex-1 bg-[#edf5f7] p-6 lg:p-8 space-y-6 max-w-7xl mx-auto w-full font-primary">
+    <div className="flex-1 bg-[#edf5f7] p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto w-full font-primary">
       {/* ── Banner Superior Institucional ── */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-sena-green via-[#007a3d] to-sena-green-dark p-6 sm:p-8 text-white shadow-xl">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -986,7 +986,7 @@ export default function CargaAprendicesPage() {
       {/* ── Panel de Métodos de Carga ── */}
       <div className="rounded-3xl bg-white p-6 shadow-sm border border-slate-100">
         {/* Pestañas */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-4">
+        <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-100 pb-4 no-scrollbar">
           <button
             onClick={() => setActiveTab("masiva")}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-all cursor-pointer ${
@@ -1585,7 +1585,7 @@ export default function CargaAprendicesPage() {
 
         {/* Tabla Responsive */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[700px] text-left text-sm">
             <thead className="bg-[#f8fafc] text-slate-500 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
               <tr>
                 <th className="py-3.5 px-5">Aprendiz</th>
@@ -1710,7 +1710,7 @@ export default function CargaAprendicesPage() {
                     <td className="py-3.5 px-5 text-center">
                       <div className="flex items-center justify-center gap-1.5">
                         <Link
-                          href={`/admin/resultados/${ap.documento}`}
+                          href={`/admin/resultados/${ap.id}`}
                           className="h-8 w-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-sena-green flex items-center justify-center transition-colors"
                           title="Ver Detalle de Resultados y Formulario"
                         >

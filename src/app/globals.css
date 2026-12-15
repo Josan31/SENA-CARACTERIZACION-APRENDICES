@@ -115,3 +115,7 @@ body {
     @apply border-border outline-ring/50;
   }
 }
+
+/* Oculta la barra de scroll en contenedores con scroll horizontal (pestañas móvil) */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
