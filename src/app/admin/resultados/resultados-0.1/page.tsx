@@ -11,6 +11,7 @@ import {
   ClipboardList,
   GraduationCap,
   UserRound,
+  FileText,
 } from "lucide-react";
 
 /* ─────────────────────────────────────────────────────────

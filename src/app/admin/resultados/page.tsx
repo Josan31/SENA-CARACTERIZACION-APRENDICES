@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -61,7 +60,10 @@ export default function ResultadosPage() {
   });
 
   // Cargar aprendices y fichas desde Supabase
-  const cargarDatos = async (fichaParam = selectedFicha, queryParam = query) => {
+  const cargarDatos = async (
+    fichaParam = selectedFicha,
+    queryParam = query,
+  ) => {
     setLoading(true);
     try {
       // 1. Obtener fichas activas reales desde NestJS
@@ -72,7 +74,7 @@ export default function ResultadosPage() {
           numeroFicha: f.numeroFicha,
           programa: f.programa ?? "",
           totalAprendices: f.totalAprendices ?? 0,
-        }))
+        })),
       );
 
       // Estadísticas reales desde NestJS (excluye eliminados; caché corta)
@@ -87,7 +89,9 @@ export default function ResultadosPage() {
         setStats({
           totalAprendices: s.aprendicesActivos || 0,
           totalCompletas: s.aprendicesConCaracterizacionCompleta || 0,
-          totalEnCurso: (s.aprendicesConCaracterizacionEnCurso || 0) + (s.aprendicesConCaracterizacionPendienteActualizar || 0),
+          totalEnCurso:
+            (s.aprendicesConCaracterizacionEnCurso || 0) +
+            (s.aprendicesConCaracterizacionPendienteActualizar || 0),
           totalFichas: s.fichasActivas || 0,
         });
       } catch {
@@ -95,9 +99,16 @@ export default function ResultadosPage() {
       }
 
       // 2. Obtener aprendices con ficha y búsqueda como parámetros del servidor
-      const fichaQuery = fichaParam !== "todas" ? `&ficha=${encodeURIComponent(fichaParam)}` : "";
-      const searchQuery = queryParam.trim() ? `&search=${encodeURIComponent(queryParam.trim())}` : "";
-      const resAp = await fetch(`/api/admin/aprendices?limit=100${fichaQuery}${searchQuery}`);
+      const fichaQuery =
+        fichaParam !== "todas"
+          ? `&ficha=${encodeURIComponent(fichaParam)}`
+          : "";
+      const searchQuery = queryParam.trim()
+        ? `&search=${encodeURIComponent(queryParam.trim())}`
+        : "";
+      const resAp = await fetch(
+        `/api/admin/aprendices?limit=100${fichaQuery}${searchQuery}`,
+      );
       if (resAp.ok) {
         const jsonAp = await resAp.json();
         if (jsonAp.success) {
@@ -133,7 +144,7 @@ export default function ResultadosPage() {
         a.nombreCompleto.toLowerCase().includes(q) ||
         a.documento.includes(q) ||
         a.ficha.includes(q) ||
-        a.programa.toLowerCase().includes(q)
+        a.programa.toLowerCase().includes(q),
     );
   }, [aprendices, query]);
 
@@ -159,14 +170,15 @@ export default function ResultadosPage() {
                 </span>
               </h1>
               <p className="mt-0.5 text-xs sm:text-sm font-medium text-gray-500">
-                Selecciona un aprendiz para consultar sus resultados, formularios diligenciados y generar reportes.
+                Selecciona un aprendiz para consultar sus resultados,
+                formularios diligenciados y generar reportes.
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={cargarDatos}
+            onClick={() => cargarDatos()}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 shadow-xs transition-all cursor-pointer"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
@@ -176,7 +188,10 @@ export default function ResultadosPage() {
 
         <div className="flex flex-col lg:flex-row gap-6">
           {/* ── Left: Filtros + Lista de Aprendices con Resultados ── */}
-          <section aria-label="Lista de aprendices y resultados" className="flex flex-1 flex-col gap-4 min-w-0">
+          <section
+            aria-label="Lista de aprendices y resultados"
+            className="flex flex-1 flex-col gap-4 min-w-0"
+          >
             {/* Barra de Filtros y Búsqueda */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white p-3 rounded-2xl border border-gray-200 shadow-xs">
               {/* Search bar */}
@@ -200,7 +215,9 @@ export default function ResultadosPage() {
                   onChange={(e) => setSelectedFicha(e.target.value)}
                   className="w-full sm:w-auto text-xs font-bold text-sena-navy bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none focus:border-sena-green cursor-pointer"
                 >
-                  <option value="todas">Todas las fichas ({fichas.length})</option>
+                  <option value="todas">
+                    Todas las fichas ({fichas.length})
+                  </option>
                   {fichas.map((f) => (
                     <option key={f.id} value={f.numeroFicha}>
                       Ficha {f.numeroFicha} ({f.totalAprendices} aprendices)
@@ -213,8 +230,14 @@ export default function ResultadosPage() {
             {/* Section label con conteo */}
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-sm sm:text-base font-bold text-sena-navy">
-                <AlignLeft size={18} className="text-sena-green" strokeWidth={2.5} />
-                <span>Aprendices Registrados ({filteredAprendices.length})</span>
+                <AlignLeft
+                  size={18}
+                  className="text-sena-green"
+                  strokeWidth={2.5}
+                />
+                <span>
+                  Aprendices Registrados ({filteredAprendices.length})
+                </span>
               </h2>
               {selectedFicha !== "todas" && (
                 <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">
@@ -228,7 +251,9 @@ export default function ResultadosPage() {
               {loading ? (
                 <div className="flex flex-col items-center justify-center p-12 bg-white rounded-2xl border border-slate-200/80">
                   <div className="h-8 w-8 animate-spin rounded-full border-2 border-sena-green border-t-transparent mb-3" />
-                  <p className="text-xs font-bold text-slate-600">Cargando aprendices...</p>
+                  <p className="text-xs font-bold text-slate-600">
+                    Cargando aprendices...
+                  </p>
                 </div>
               ) : filteredAprendices.length > 0 ? (
                 filteredAprendices.map((ap) => {
@@ -256,8 +281,14 @@ export default function ResultadosPage() {
                                   : "bg-amber-50 text-amber-700 border border-amber-200"
                               }`}
                             >
-                              {isCompleta ? <CheckCircle2 size={10} /> : <Clock size={10} />}
-                              <span>{isCompleta ? "Completa" : "En curso"}</span>
+                              {isCompleta ? (
+                                <CheckCircle2 size={10} />
+                              ) : (
+                                <Clock size={10} />
+                              )}
+                              <span>
+                                {isCompleta ? "Completa" : "En curso"}
+                              </span>
                             </span>
                           </div>
 
@@ -283,7 +314,11 @@ export default function ResultadosPage() {
                         className="w-full sm:w-auto flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-sena-green to-sena-green-dark px-4 py-2 text-xs font-bold text-white shadow-xs transition-all hover:scale-105 active:scale-95 cursor-pointer"
                       >
                         <span>Ver Detalle y Reportes</span>
-                        <ArrowRight size={13} strokeWidth={2.5} aria-hidden="true" />
+                        <ArrowRight
+                          size={13}
+                          strokeWidth={2.5}
+                          aria-hidden="true"
+                        />
                       </Link>
                     </article>
                   );
@@ -294,7 +329,9 @@ export default function ResultadosPage() {
                     <Users size={24} />
                   </div>
                   <h3 className="text-sm font-bold text-slate-700">
-                    {query ? `No se encontraron aprendices para "${query}"` : "No hay aprendices registrados todavía"}
+                    {query
+                      ? `No se encontraron aprendices para "${query}"`
+                      : "No hay aprendices registrados todavía"}
                   </h3>
                   <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
                     {query
@@ -351,7 +388,11 @@ export default function ResultadosPage() {
               </div>
 
               <div className="flex items-start gap-2 rounded-xl bg-sena-light p-3">
-                <Info size={14} className="mt-0.5 shrink-0 text-sena-navy/60" strokeWidth={2} />
+                <Info
+                  size={14}
+                  className="mt-0.5 shrink-0 text-sena-navy/60"
+                  strokeWidth={2}
+                />
                 <p className="text-xs font-medium text-sena-navy/70 leading-relaxed">
                   Se guarda automáticamente en el sistema.
                 </p>
@@ -391,9 +432,15 @@ export default function ResultadosPage() {
                 className="flex items-center justify-between rounded-xl border border-gray-100 bg-sena-light px-4 py-3 transition-colors hover:border-sena-green/30 hover:bg-[#e8f8f0]"
               >
                 <div className="flex items-start gap-2 text-left">
-                  <FileText size={14} className="mt-0.5 text-sena-navy/60 shrink-0" strokeWidth={2} />
+                  <FileText
+                    size={14}
+                    className="mt-0.5 text-sena-navy/60 shrink-0"
+                    strokeWidth={2}
+                  />
                   <div>
-                    <p className="text-xs font-bold text-sena-navy">Cargar Aprendices</p>
+                    <p className="text-xs font-bold text-sena-navy">
+                      Cargar Aprendices
+                    </p>
                     <p className="text-[11px] font-medium text-gray-400 leading-snug mt-0.5">
                       Importa o actualiza fichas desde archivos Excel.
                     </p>
